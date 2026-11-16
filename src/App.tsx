@@ -50,7 +50,7 @@ const MainAppContent: React.FC = () => {
   }
 
   return (
-    <div className="relative flex h-screen w-screen overflow-hidden bg-slate-50 text-slate-900 font-sans">
+    <div className="relative flex h-screen w-screen overflow-hidden bg-slate-100/70 text-slate-900 font-sans">
       {/* Background Main Application Interface (Dimmed & softly blurred when not authenticated) */}
       <div className={`flex h-full w-full overflow-hidden transition-all duration-300 ${!isAuthenticated ? 'pointer-events-none select-none filter blur-[1.5px] opacity-80' : ''}`}>
         {/* Sidebar Navigation */}
@@ -62,7 +62,7 @@ const MainAppContent: React.FC = () => {
           <Topbar />
 
           {/* Scrollable Module Workspace */}
-          <main className="flex-1 overflow-y-auto p-4 sm:p-6 lg:p-8 bg-slate-50">
+          <main className="flex-1 overflow-y-auto p-4 sm:p-6 lg:p-8 bg-slate-100/70">
             <div className="w-full max-w-[1720px] mx-auto pb-12 transition-all duration-300">
               {activeModule === 'dashboard' && <DashboardModule />}
               {activeModule === 'cobranzas' && <CobranzasModule />}

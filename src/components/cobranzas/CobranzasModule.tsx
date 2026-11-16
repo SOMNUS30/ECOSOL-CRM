@@ -489,23 +489,23 @@ export const CobranzasModule: React.FC = () => {
     );
   };
 
-  // Minimalist status badge (real-time dynamic status: Vencido, Por Vencer, Vence Hoy, Al Día, Liquidado)
+  // Status badge with capsule pills like the reference system
   const renderEstadoBadge = (c: ControlCobranza & { mora?: MoraInfo }) => {
     const isLiquidado = c.estado_cobranza === 'LIQUIDADO' || c.estado === 'LIQUIDADO' || Number(c.saldo_restante) <= 0 || Number(c.cuotas_pendientes) <= 0;
     if (isLiquidado) {
       return (
-        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[11px] font-medium bg-blue-50 text-blue-700 border border-blue-200">
+        <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-[11px] font-bold tracking-wider uppercase bg-blue-100/70 text-blue-700 border border-blue-300/60 shadow-xs">
           <CheckCircle2 className="w-3 h-3" />
-          Liquidado
+          <span>Liquidado</span>
         </span>
       );
     }
 
     if (c.estado === 'DESISTIDO' || c.estado_cobranza === 'DESISTIDO') {
       return (
-        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[11px] font-semibold bg-slate-100 text-slate-700 border border-slate-300 shadow-2xs">
-          <UserX className="w-3 h-3 text-slate-500" />
-          Desistido
+        <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-[11px] font-bold tracking-wider uppercase bg-slate-100 text-slate-500 border border-slate-300/60 shadow-xs">
+          <UserX className="w-3 h-3 text-slate-400" />
+          <span>Desistido</span>
         </span>
       );
     }
@@ -518,36 +518,36 @@ export const CobranzasModule: React.FC = () => {
       return (
         <span 
           title={c.mora?.vencidaDesde ? ('Vencido desde ' + c.mora.vencidaDesde + ' - ' + c.mora.diasAtraso + ' días de atraso') : 'Cuota vencida'}
-          className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[11px] font-medium bg-rose-50 text-rose-700 border border-rose-200"
+          className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-[11px] font-bold tracking-wider uppercase bg-rose-100/70 text-rose-700 border border-rose-300/60 shadow-xs"
         >
           <AlertTriangle className="w-3 h-3 text-rose-600" />
-          Vencido
+          <span>Vencido</span>
         </span>
       );
     }
 
     if (est === 'VENCE HOY') {
       return (
-        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[11px] font-medium bg-amber-50 text-amber-700 border border-amber-200">
-          <Clock className="w-3 h-3" />
-          Vence Hoy
+        <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-[11px] font-bold tracking-wider uppercase bg-amber-100/70 text-amber-700 border border-amber-300/60 shadow-xs">
+          <Clock className="w-3 h-3 text-amber-600" />
+          <span>Vence Hoy</span>
         </span>
       );
     }
 
     if (est === 'POR VENCER') {
       return (
-        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[11px] font-medium bg-amber-50 text-amber-700 border border-amber-200">
-          <Clock className="w-3 h-3" />
-          Por Vencer
+        <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-[11px] font-bold tracking-wider uppercase bg-amber-100/70 text-amber-700 border border-amber-300/60 shadow-xs">
+          <Clock className="w-3 h-3 text-amber-600" />
+          <span>Por Vencer</span>
         </span>
       );
     }
 
     return (
-      <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[11px] font-medium bg-emerald-50 text-emerald-700 border border-emerald-200">
-        <CheckCircle2 className="w-3 h-3" />
-        Al Día
+      <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-[11px] font-bold tracking-wider uppercase bg-emerald-100/70 text-emerald-700 border border-emerald-300/60 shadow-xs">
+        <CheckCircle2 className="w-3 h-3 text-emerald-600" />
+        <span>Al Día</span>
       </span>
     );
   };
@@ -641,28 +641,25 @@ export const CobranzasModule: React.FC = () => {
   return (
     <div className="space-y-4">
       {/* Header & Controls */}
-      <div className="bg-white border border-slate-200 rounded-xl p-5 shadow-xs flex flex-col md:flex-row md:items-center justify-between gap-4">
+      <div className="bg-white border border-slate-200 rounded-2xl p-5 shadow-[0_10px_25px_-3px_rgba(15,23,42,0.08),0_4px_6px_-2px_rgba(15,23,42,0.04)] flex flex-col md:flex-row md:items-center justify-between gap-4">
         <div>
           <div className="flex items-center gap-2.5">
-            <h1 className="text-lg font-bold text-slate-900 tracking-tight">
+            <h1 className="text-xl font-extrabold text-slate-900 tracking-tight">
               Control de Cobranzas
             </h1>
-            <span className="px-2 py-0.5 rounded-md text-xs font-medium bg-emerald-50 text-emerald-700 border border-emerald-200">
+            <span className="px-2.5 py-0.5 rounded-full text-xs font-bold bg-emerald-100/70 text-emerald-800 border border-emerald-300/60 shadow-xs">
               {filteredCobranzas.length} contratos
             </span>
           </div>
-          <p className="text-xs text-slate-500 mt-1">
-            Gestión sincronizada en tiempo real con <code className="text-slate-700 font-mono">v_control_cobranzas</code>
-          </p>
         </div>
 
         {/* Action Buttons */}
-        <div className="flex flex-wrap items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2.5">
           <button
             onClick={() => setIsNuevoClienteModalOpen(true)}
-            className="px-3.5 py-2 bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg text-xs font-medium shadow-xs transition-colors flex items-center gap-1.5 cursor-pointer"
+            className="px-4 py-2.5 bg-emerald-600 hover:bg-emerald-500 active:scale-[0.98] text-white rounded-xl text-xs font-semibold shadow-md shadow-emerald-600/25 transition-all duration-200 flex items-center gap-1.5 cursor-pointer"
           >
-            <UserPlus className="w-3.5 h-3.5" />
+            <UserPlus className="w-4 h-4" />
             <span>+ Nuevo Cliente</span>
           </button>
           <button
@@ -670,15 +667,15 @@ export const CobranzasModule: React.FC = () => {
               setReporteInitialCuotas(0);
               setIsReporteModalOpen(true);
             }}
-            className="px-3.5 py-2 bg-emerald-50 hover:bg-emerald-100 border border-emerald-300 text-emerald-800 rounded-lg text-xs font-bold transition-all flex items-center gap-2 shadow-xs cursor-pointer hover:border-emerald-400"
+            className="px-4 py-2.5 bg-emerald-50 hover:bg-emerald-100/80 border border-emerald-300 text-emerald-800 rounded-xl text-xs font-bold transition-all duration-200 flex items-center gap-2 shadow-xs hover:shadow-sm active:scale-[0.98] cursor-pointer"
             title="Generar reporte en Excel: clientes al día, en mora, cuotas pagadas y saldo restante del terreno"
           >
             <FileSpreadsheet className="w-4 h-4 text-emerald-600" />
-            <span>Reporte Cartera & Cobranzas (.xlsx)</span>
+            <span>Reporte Cartera &amp; Cobranzas (.xlsx)</span>
           </button>
           <button
             onClick={handleExportCSV}
-            className="px-3.5 py-2 bg-white hover:bg-slate-50 border border-slate-200 text-slate-700 rounded-lg text-xs font-medium transition-colors flex items-center gap-2 shadow-xs cursor-pointer"
+            className="px-4 py-2.5 bg-white hover:bg-slate-50 border border-slate-200 text-slate-700 rounded-xl text-xs font-semibold transition-all duration-200 flex items-center gap-2 shadow-xs hover:shadow-sm active:scale-[0.98] cursor-pointer"
           >
             <Download className="w-3.5 h-3.5 text-slate-500" />
             <span>Exportar CSV</span>
@@ -686,8 +683,9 @@ export const CobranzasModule: React.FC = () => {
         </div>
       </div>
 
-      {/* Mora KPI cards */}
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
+      {/* Mora KPI cards - Defined contour & deep soft shadow like reference */}
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+        {/* Contratos en Mora */}
         <div
           onClick={() => { 
             setSelectedCuotasVencidas('1');
@@ -695,33 +693,40 @@ export const CobranzasModule: React.FC = () => {
             setSortBy('MORA_CUOTAS'); 
             setCurrentPage(1); 
           }}
-          className={`text-left border rounded-xl p-4 shadow-xs transition-colors cursor-pointer group ${
+          className={`text-left rounded-2xl p-5 shadow-[0_10px_25px_-3px_rgba(15,23,42,0.08),0_4px_6px_-2px_rgba(15,23,42,0.04)] hover:shadow-[0_20px_35px_-4px_rgba(15,23,42,0.12),0_8px_12px_-2px_rgba(15,23,42,0.06)] hover:-translate-y-1 transition-all duration-300 cursor-pointer group flex items-center gap-4 bg-white border ${
             selectedCuotasVencidas === '1' && selectedEstado === 'ALL'
-              ? 'bg-rose-50/60 border-rose-400 ring-2 ring-rose-400/20'
-              : 'bg-white border-slate-200 hover:border-rose-300'
+              ? 'border-rose-400 ring-2 ring-rose-400/20 bg-rose-50/30'
+              : 'border-slate-200 hover:border-rose-300'
           }`}
         >
-          <div className="flex items-center justify-between">
-            <span className="text-[11px] font-medium text-slate-500 uppercase tracking-wider">Contratos en Mora</span>
-            <Users className="w-4 h-4 text-rose-500" />
+          <div className="w-14 h-14 rounded-2xl bg-rose-50 text-rose-500 flex items-center justify-center shrink-0 border border-rose-200/70 shadow-2xs">
+            <Users className="w-7 h-7" />
           </div>
-          <p className="text-xl font-bold text-slate-900 mt-1">{moraStats.contratos}</p>
-          <div className="flex items-center justify-between mt-1 text-[11px] text-slate-400">
-            <span className="group-hover:text-rose-600 font-medium">Filtrar tabla</span>
-            <button
-              type="button"
-              onClick={(e) => {
-                e.stopPropagation();
-                setReporteInitialCuotas(1);
-                setIsReporteModalOpen(true);
-              }}
-              className="text-emerald-700 hover:text-emerald-800 font-semibold underline text-[10px] cursor-pointer"
-            >
-              Excel 1+
-            </button>
+          <div className="min-w-0 flex-1">
+            <span className="text-xs font-semibold text-slate-500 tracking-tight block">
+              Contratos en Mora
+            </span>
+            <p className="text-3xl font-extrabold text-slate-900 tracking-tight my-0.5">
+              {moraStats.contratos}
+            </p>
+            <div className="flex items-center justify-between text-[11px] text-slate-400">
+              <span className="group-hover:text-rose-600 font-semibold transition-colors">Filtrar tabla</span>
+              <button
+                type="button"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  setReporteInitialCuotas(1);
+                  setIsReporteModalOpen(true);
+                }}
+                className="text-emerald-700 hover:text-emerald-800 font-bold underline text-[10px] cursor-pointer"
+              >
+                Excel 1+
+              </button>
+            </div>
           </div>
         </div>
 
+        {/* Cuotas Vencidas */}
         <div 
           onClick={() => {
             setSelectedCuotasVencidas('1');
@@ -729,40 +734,52 @@ export const CobranzasModule: React.FC = () => {
             setSortBy('MORA_CUOTAS');
             setCurrentPage(1);
           }}
-          className="text-left bg-white border border-slate-200 hover:border-amber-300 rounded-xl p-4 shadow-xs transition-colors cursor-pointer group"
+          className="text-left bg-white border border-slate-200 hover:border-amber-300 rounded-2xl p-5 shadow-[0_10px_25px_-3px_rgba(15,23,42,0.08),0_4px_6px_-2px_rgba(15,23,42,0.04)] hover:shadow-[0_20px_35px_-4px_rgba(15,23,42,0.12),0_8px_12px_-2px_rgba(15,23,42,0.06)] hover:-translate-y-1 transition-all duration-300 cursor-pointer group flex items-center gap-4"
         >
-          <div className="flex items-center justify-between">
-            <span className="text-[11px] font-medium text-slate-500 uppercase tracking-wider">Cuotas Vencidas</span>
-            <AlertTriangle className="w-4 h-4 text-amber-500" />
+          <div className="w-14 h-14 rounded-2xl bg-amber-50 text-amber-500 flex items-center justify-center shrink-0 border border-amber-200/70 shadow-2xs">
+            <AlertTriangle className="w-7 h-7" />
           </div>
-          <p className="text-xl font-bold text-slate-900 mt-1">{moraStats.cuotas}</p>
-          <div className="flex items-center justify-between mt-1 text-[11px] text-slate-400">
-            <span className="group-hover:text-amber-600 font-medium">Filtrar tabla</span>
-            <button
-              type="button"
-              onClick={(e) => {
-                e.stopPropagation();
-                setReporteInitialCuotas(3);
-                setIsReporteModalOpen(true);
-              }}
-              className="text-emerald-700 hover:text-emerald-800 font-semibold underline text-[10px] cursor-pointer"
-            >
-              Excel 3+
-            </button>
+          <div className="min-w-0 flex-1">
+            <span className="text-xs font-semibold text-slate-500 tracking-tight block">
+              Cuotas Vencidas
+            </span>
+            <p className="text-3xl font-extrabold text-slate-900 tracking-tight my-0.5">
+              {moraStats.cuotas}
+            </p>
+            <div className="flex items-center justify-between text-[11px] text-slate-400">
+              <span className="group-hover:text-amber-600 font-semibold transition-colors">Filtrar tabla</span>
+              <button
+                type="button"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  setReporteInitialCuotas(3);
+                  setIsReporteModalOpen(true);
+                }}
+                className="text-emerald-700 hover:text-emerald-800 font-bold underline text-[10px] cursor-pointer"
+              >
+                Excel 3+
+              </button>
+            </div>
           </div>
         </div>
 
-        <div className="bg-white border border-slate-200 rounded-xl p-4 shadow-xs">
-          <div className="flex items-center justify-between">
-            <span className="text-[11px] font-medium text-slate-500 uppercase tracking-wider">Monto Vencido</span>
-            <Wallet className="w-4 h-4 text-rose-500" />
+        {/* Monto Vencido */}
+        <div className="bg-white border border-slate-200 hover:border-rose-300 rounded-2xl p-5 shadow-[0_10px_25px_-3px_rgba(15,23,42,0.08),0_4px_6px_-2px_rgba(15,23,42,0.04)] hover:shadow-[0_20px_35px_-4px_rgba(15,23,42,0.12),0_8px_12px_-2px_rgba(15,23,42,0.06)] hover:-translate-y-1 transition-all duration-300 flex items-center gap-4">
+          <div className="w-14 h-14 rounded-2xl bg-rose-50 text-rose-600 flex items-center justify-center shrink-0 border border-rose-200/70 shadow-2xs">
+            <Wallet className="w-7 h-7" />
           </div>
-          <p className="text-xl font-bold text-rose-600 mt-1">
-            S/ {moraStats.monto.toLocaleString('es-PE', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
-          </p>
-          <p className="text-[11px] text-slate-400 mt-0.5">deuda exigible por recuperar</p>
+          <div className="min-w-0 flex-1">
+            <span className="text-xs font-semibold text-slate-500 tracking-tight block">
+              Monto Vencido
+            </span>
+            <p className="text-2xl xl:text-3xl font-extrabold text-rose-600 tracking-tight my-0.5">
+              S/ {moraStats.monto.toLocaleString('es-PE', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+            </p>
+            <p className="text-[11px] text-slate-400 font-medium">Deuda exigible por cobrar</p>
+          </div>
         </div>
 
+        {/* Mora Grave */}
         <div
           onClick={() => { 
             setSelectedCuotasVencidas('4'); 
@@ -770,41 +787,47 @@ export const CobranzasModule: React.FC = () => {
             setSortBy('MORA_DIAS'); 
             setCurrentPage(1); 
           }}
-          className={`text-left border rounded-xl p-4 shadow-xs transition-colors cursor-pointer group ${
+          className={`text-left rounded-2xl p-5 shadow-[0_10px_25px_-3px_rgba(15,23,42,0.08),0_4px_6px_-2px_rgba(15,23,42,0.04)] hover:shadow-[0_20px_35px_-4px_rgba(15,23,42,0.12),0_8px_12px_-2px_rgba(15,23,42,0.06)] hover:-translate-y-1 transition-all duration-300 cursor-pointer group flex items-center gap-4 bg-white border ${
             selectedCuotasVencidas === '4'
-              ? 'bg-rose-50/60 border-rose-400 ring-2 ring-rose-400/20'
-              : 'bg-white border-slate-200 hover:border-rose-300'
+              ? 'border-purple-400 ring-2 ring-purple-400/20 bg-purple-50/30'
+              : 'border-slate-200 hover:border-purple-300'
           }`}
         >
-          <div className="flex items-center justify-between">
-            <span className="text-[11px] font-medium text-slate-500 uppercase tracking-wider">Mora Grave (4+ cuotas)</span>
-            <Hourglass className="w-4 h-4 text-rose-600" />
+          <div className="w-14 h-14 rounded-2xl bg-purple-50 text-purple-600 flex items-center justify-center shrink-0 border border-purple-200/70 shadow-2xs">
+            <Hourglass className="w-7 h-7" />
           </div>
-          <p className="text-xl font-bold text-slate-900 mt-1">{moraStats.graves}</p>
-          <div className="flex items-center justify-between mt-1 text-[11px] text-slate-400">
-            <span className="group-hover:text-rose-600 font-medium">Filtrar tabla</span>
-            <button
-              type="button"
-              onClick={(e) => {
-                e.stopPropagation();
-                setReporteInitialCuotas(4);
-                setIsReporteModalOpen(true);
-              }}
-              className="text-rose-700 hover:text-rose-800 font-semibold underline text-[10px] cursor-pointer"
-            >
-              Excel 4+
-            </button>
+          <div className="min-w-0 flex-1">
+            <span className="text-xs font-semibold text-slate-500 tracking-tight block">
+              Mora Grave (4+)
+            </span>
+            <p className="text-3xl font-extrabold text-slate-900 tracking-tight my-0.5">
+              {moraStats.graves}
+            </p>
+            <div className="flex items-center justify-between text-[11px] text-slate-400">
+              <span className="group-hover:text-purple-600 font-semibold transition-colors">Filtrar tabla</span>
+              <button
+                type="button"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  setReporteInitialCuotas(4);
+                  setIsReporteModalOpen(true);
+                }}
+                className="text-purple-700 hover:text-purple-800 font-bold underline text-[10px] cursor-pointer"
+              >
+                Excel 4+
+              </button>
+            </div>
           </div>
         </div>
       </div>
 
-      {/* Filter and Search Bar */}
-      <div className="bg-white border border-slate-200 rounded-xl p-3.5 space-y-3 shadow-xs">
+      {/* Filter and Search Bar - Image 3: Visible contour & soft drop shadow */}
+      <div className="bg-white border border-slate-200 rounded-2xl p-5 space-y-4 shadow-[0_10px_25px_-3px_rgba(15,23,42,0.08),0_4px_6px_-2px_rgba(15,23,42,0.04)]">
         {/* Fila 1: Buscador general + Cuotas Vencidas + Estado + Ordenar */}
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-2.5">
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3">
           {/* Buscador General en tiempo real */}
           <div className="lg:col-span-2 relative">
-            <Search className="w-4 h-4 text-slate-400 absolute left-3 top-2.5" />
+            <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
             <input
               type="text"
               value={searchTerm}
@@ -813,13 +836,13 @@ export const CobranzasModule: React.FC = () => {
                 setCurrentPage(1);
               }}
               placeholder="Buscar por DNI, Propietario o Contrato..."
-              className="w-full pl-9 pr-8 py-2 bg-slate-50 hover:bg-white focus:bg-white border border-slate-200 rounded-lg text-slate-800 placeholder-slate-400 text-xs focus:outline-none focus:ring-1 focus:ring-emerald-500 transition-colors"
+              className="w-full pl-9 pr-8 py-2.5 bg-slate-50/70 hover:bg-white focus:bg-white border border-slate-200 rounded-xl text-slate-800 placeholder-slate-400 text-xs focus:outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-500 shadow-2xs transition-all"
             />
             {searchTerm && (
               <button
                 type="button"
                 onClick={() => { setSearchTerm(''); setCurrentPage(1); }}
-                className="absolute right-2.5 top-2.5 text-slate-400 hover:text-slate-600 cursor-pointer"
+                className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 cursor-pointer"
                 title="Limpiar búsqueda"
               >
                 <X className="w-3.5 h-3.5" />
@@ -841,10 +864,10 @@ export const CobranzasModule: React.FC = () => {
                 }
                 setCurrentPage(1);
               }}
-              className={`w-full px-3 py-2 border rounded-lg text-xs focus:outline-none focus:ring-1 focus:ring-emerald-500 cursor-pointer font-medium transition-colors ${
+              className={`w-full px-3.5 py-2.5 border rounded-xl text-xs focus:outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-500 cursor-pointer font-medium shadow-2xs transition-all ${
                 selectedCuotasVencidas !== 'ALL'
                   ? 'bg-emerald-50 border-emerald-400 text-emerald-900 font-semibold ring-1 ring-emerald-400/30'
-                  : 'bg-slate-50 hover:bg-white border-slate-200 text-slate-700'
+                  : 'bg-slate-50/70 hover:bg-white border-slate-200 text-slate-700'
               }`}
             >
               <option value="ALL">Cuotas: Todas</option>
@@ -865,7 +888,7 @@ export const CobranzasModule: React.FC = () => {
                 setSelectedEstado(e.target.value);
                 setCurrentPage(1);
               }}
-              className="w-full px-3 py-2 bg-slate-50 hover:bg-white border border-slate-200 rounded-lg text-slate-700 text-xs focus:outline-none focus:ring-1 focus:ring-emerald-500 cursor-pointer"
+              className="w-full px-3.5 py-2.5 bg-slate-50/70 hover:bg-white border border-slate-200 rounded-xl text-slate-700 text-xs font-medium focus:outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-500 cursor-pointer shadow-2xs transition-all"
             >
               <option value="ALL">Todos los Estados</option>
               <option value="AL DIA">Al Día</option>
@@ -884,7 +907,7 @@ export const CobranzasModule: React.FC = () => {
                 setSortBy(e.target.value);
                 setCurrentPage(1);
               }}
-              className="w-full px-3 py-2 bg-slate-50 hover:bg-white border border-slate-200 rounded-lg text-slate-700 text-xs focus:outline-none focus:ring-1 focus:ring-emerald-500 cursor-pointer"
+              className="w-full px-3.5 py-2.5 bg-slate-50/70 hover:bg-white border border-slate-200 rounded-xl text-slate-700 text-xs font-medium focus:outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-500 cursor-pointer shadow-2xs transition-all"
             >
               <option value="CONTRATO">Ordenar: Código</option>
               <option value="MORA_CUOTAS">Más cuotas vencidas</option>
@@ -895,18 +918,18 @@ export const CobranzasModule: React.FC = () => {
         </div>
 
         {/* Fila 2: Buscadores Independientes (Asesor, Manzana, Mes, Año, Metraje) */}
-        <div className="pt-2.5 border-t border-slate-100">
-          <div className="flex items-center gap-1.5 mb-2">
+        <div className="pt-3 border-t border-slate-100">
+          <div className="flex items-center gap-1.5 mb-2.5">
             <Filter className="w-3.5 h-3.5 text-emerald-600" />
             <span className="text-[11px] font-bold text-slate-700 uppercase tracking-wider">
               Buscadores Específicos
             </span>
           </div>
 
-          <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-5 gap-2">
+          <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-5 gap-2.5">
             {/* 1. Buscador Asesor */}
             <div className="relative">
-              <UserCheck className="w-3.5 h-3.5 text-slate-400 absolute left-2.5 top-2.5" />
+              <UserCheck className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
               <input
                 type="text"
                 value={searchAsesor}
@@ -915,15 +938,15 @@ export const CobranzasModule: React.FC = () => {
                   setCurrentPage(1);
                 }}
                 placeholder="Buscar Asesor..."
-                className={`w-full pl-8 pr-7 py-2 bg-slate-50 hover:bg-white focus:bg-white border rounded-lg text-slate-800 placeholder-slate-400 text-xs focus:outline-none focus:ring-1 focus:ring-emerald-500 transition-colors ${
-                  searchAsesor ? 'border-emerald-400 bg-emerald-50/40 font-medium' : 'border-slate-200'
+                className={`w-full pl-9 pr-7 py-2 bg-slate-50/70 hover:bg-white focus:bg-white border rounded-xl text-slate-800 placeholder-slate-400 text-xs focus:outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-500 shadow-2xs transition-all ${
+                  searchAsesor ? 'border-emerald-400 bg-emerald-50/40 font-semibold' : 'border-slate-200'
                 }`}
               />
               {searchAsesor && (
                 <button
                   type="button"
                   onClick={() => { setSearchAsesor(''); setCurrentPage(1); }}
-                  className="absolute right-2 top-2.5 text-slate-400 hover:text-slate-600 cursor-pointer"
+                  className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 cursor-pointer"
                   title="Limpiar asesor"
                 >
                   <X className="w-3.5 h-3.5" />
@@ -933,7 +956,7 @@ export const CobranzasModule: React.FC = () => {
 
             {/* 2. Buscador Manzana (independiente, sin select) */}
             <div className="relative">
-              <MapPin className="w-3.5 h-3.5 text-slate-400 absolute left-2.5 top-2.5" />
+              <MapPin className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
               <input
                 type="text"
                 value={searchManzana}
@@ -942,15 +965,15 @@ export const CobranzasModule: React.FC = () => {
                   setCurrentPage(1);
                 }}
                 placeholder="Buscar Manzana (ej. A, B, R1)..."
-                className={`w-full pl-8 pr-7 py-2 bg-slate-50 hover:bg-white focus:bg-white border rounded-lg text-slate-800 placeholder-slate-400 text-xs focus:outline-none focus:ring-1 focus:ring-emerald-500 transition-colors ${
-                  searchManzana ? 'border-emerald-400 bg-emerald-50/40 font-medium' : 'border-slate-200'
+                className={`w-full pl-9 pr-7 py-2 bg-slate-50/70 hover:bg-white focus:bg-white border rounded-xl text-slate-800 placeholder-slate-400 text-xs focus:outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-500 shadow-2xs transition-all ${
+                  searchManzana ? 'border-emerald-400 bg-emerald-50/40 font-semibold' : 'border-slate-200'
                 }`}
               />
               {searchManzana && (
                 <button
                   type="button"
                   onClick={() => { setSearchManzana(''); setCurrentPage(1); }}
-                  className="absolute right-2 top-2.5 text-slate-400 hover:text-slate-600 cursor-pointer"
+                  className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 cursor-pointer"
                   title="Limpiar manzana"
                 >
                   <X className="w-3.5 h-3.5" />
@@ -960,7 +983,7 @@ export const CobranzasModule: React.FC = () => {
 
             {/* 3. Buscador Periodo o mes de contrato */}
             <div className="relative">
-              <Calendar className="w-3.5 h-3.5 text-slate-400 absolute left-2.5 top-2.5" />
+              <Calendar className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
               <input
                 type="text"
                 value={searchMes}
@@ -969,15 +992,15 @@ export const CobranzasModule: React.FC = () => {
                   setCurrentPage(1);
                 }}
                 placeholder="Mes (ej. Octubre, Noviembre)..."
-                className={`w-full pl-8 pr-7 py-2 bg-slate-50 hover:bg-white focus:bg-white border rounded-lg text-slate-800 placeholder-slate-400 text-xs focus:outline-none focus:ring-1 focus:ring-emerald-500 transition-colors ${
-                  searchMes ? 'border-emerald-400 bg-emerald-50/40 font-medium' : 'border-slate-200'
+                className={`w-full pl-9 pr-7 py-2 bg-slate-50/70 hover:bg-white focus:bg-white border rounded-xl text-slate-800 placeholder-slate-400 text-xs focus:outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-500 shadow-2xs transition-all ${
+                  searchMes ? 'border-emerald-400 bg-emerald-50/40 font-semibold' : 'border-slate-200'
                 }`}
               />
               {searchMes && (
                 <button
                   type="button"
                   onClick={() => { setSearchMes(''); setCurrentPage(1); }}
-                  className="absolute right-2 top-2.5 text-slate-400 hover:text-slate-600 cursor-pointer"
+                  className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 cursor-pointer"
                   title="Limpiar mes"
                 >
                   <X className="w-3.5 h-3.5" />
@@ -987,7 +1010,7 @@ export const CobranzasModule: React.FC = () => {
 
             {/* 4. Buscador Año */}
             <div className="relative">
-              <Clock className="w-3.5 h-3.5 text-slate-400 absolute left-2.5 top-2.5" />
+              <Clock className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
               <input
                 type="text"
                 value={searchAnio}
@@ -996,15 +1019,15 @@ export const CobranzasModule: React.FC = () => {
                   setCurrentPage(1);
                 }}
                 placeholder="Año (ej. 2024, 2025, 2026)..."
-                className={`w-full pl-8 pr-7 py-2 bg-slate-50 hover:bg-white focus:bg-white border rounded-lg text-slate-800 placeholder-slate-400 text-xs focus:outline-none focus:ring-1 focus:ring-emerald-500 transition-colors ${
-                  searchAnio ? 'border-emerald-400 bg-emerald-50/40 font-medium' : 'border-slate-200'
+                className={`w-full pl-9 pr-7 py-2 bg-slate-50/70 hover:bg-white focus:bg-white border rounded-xl text-slate-800 placeholder-slate-400 text-xs focus:outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-500 shadow-2xs transition-all ${
+                  searchAnio ? 'border-emerald-400 bg-emerald-50/40 font-semibold' : 'border-slate-200'
                 }`}
               />
               {searchAnio && (
                 <button
                   type="button"
                   onClick={() => { setSearchAnio(''); setCurrentPage(1); }}
-                  className="absolute right-2 top-2.5 text-slate-400 hover:text-slate-600 cursor-pointer"
+                  className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 cursor-pointer"
                   title="Limpiar año"
                 >
                   <X className="w-3.5 h-3.5" />
@@ -1014,7 +1037,7 @@ export const CobranzasModule: React.FC = () => {
 
             {/* 5. Buscador Metraje */}
             <div className="relative">
-              <Layers className="w-3.5 h-3.5 text-slate-400 absolute left-2.5 top-2.5" />
+              <Layers className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
               <input
                 type="text"
                 value={searchMetraje}
@@ -1023,15 +1046,15 @@ export const CobranzasModule: React.FC = () => {
                   setCurrentPage(1);
                 }}
                 placeholder="Metraje m² (ej. 120, 90)..."
-                className={`w-full pl-8 pr-7 py-2 bg-slate-50 hover:bg-white focus:bg-white border rounded-lg text-slate-800 placeholder-slate-400 text-xs focus:outline-none focus:ring-1 focus:ring-emerald-500 transition-colors ${
-                  searchMetraje ? 'border-emerald-400 bg-emerald-50/40 font-medium' : 'border-slate-200'
+                className={`w-full pl-9 pr-7 py-2 bg-slate-50/70 hover:bg-white focus:bg-white border rounded-xl text-slate-800 placeholder-slate-400 text-xs focus:outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-500 shadow-2xs transition-all ${
+                  searchMetraje ? 'border-emerald-400 bg-emerald-50/40 font-semibold' : 'border-slate-200'
                 }`}
               />
               {searchMetraje && (
                 <button
                   type="button"
                   onClick={() => { setSearchMetraje(''); setCurrentPage(1); }}
-                  className="absolute right-2 top-2.5 text-slate-400 hover:text-slate-600 cursor-pointer"
+                  className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 cursor-pointer"
                   title="Limpiar metraje"
                 >
                   <X className="w-3.5 h-3.5" />
@@ -1180,32 +1203,32 @@ export const CobranzasModule: React.FC = () => {
         </div>
       )}
 
-      {/* Cobranzas Table */}
-      <div className="bg-white border border-slate-200 rounded-xl overflow-hidden shadow-xs">
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 px-4 py-2.5 bg-slate-50 border-b border-slate-200 text-xs">
-          <div className="flex items-center gap-2 text-slate-600 font-medium">
-            <span>Mostrando <b>{filteredCobranzas.length}</b> clientes en cobranzas</span>
+      {/* Cobranzas Table - Image 4: Rounded 3xl, defined border & rich soft shadow */}
+      <div className="bg-white border border-slate-200 rounded-3xl overflow-hidden shadow-[0_12px_30px_-4px_rgba(15,23,42,0.08),0_4px_10px_-2px_rgba(15,23,42,0.04)]">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 px-6 py-4 bg-white border-b border-slate-100 text-xs">
+          <div className="flex items-center gap-2 text-slate-700 font-semibold">
+            <span>Mostrando <b className="text-slate-900">{filteredCobranzas.length}</b> clientes en cobranzas</span>
             {moraStats.desistidos > 0 && (
-              <span className="text-slate-400 font-normal">• {moraStats.desistidos} clientes desistidos</span>
+              <span className="text-slate-400 font-medium">• {moraStats.desistidos} clientes desistidos</span>
             )}
           </div>
           <label 
             title="Mostrar u ocultar clientes desistidos de la lista de cobranzas"
-            className="flex items-center gap-1.5 text-slate-700 hover:text-slate-900 cursor-pointer select-none text-[11px] font-semibold"
+            className="flex items-center gap-2 text-slate-700 hover:text-slate-900 cursor-pointer select-none text-xs font-semibold px-3 py-1.5 rounded-xl hover:bg-slate-50 transition-colors border border-transparent hover:border-slate-200"
           >
             <input
               type="checkbox"
               checked={mostrarDesistidos}
               onChange={(e) => { setMostrarDesistidos(e.target.checked); setCurrentPage(1); }}
-              className="w-3.5 h-3.5 text-emerald-600 rounded border-slate-300 focus:ring-emerald-500 cursor-pointer"
+              className="w-4 h-4 text-emerald-600 rounded border-slate-300 focus:ring-emerald-500 cursor-pointer"
             />
-            <UserX className={`w-3.5 h-3.5 ${mostrarDesistidos ? 'text-slate-600' : 'text-slate-400'}`} />
+            <UserX className={`w-4 h-4 ${mostrarDesistidos ? 'text-slate-700' : 'text-slate-400'}`} />
             <span>Mostrar desistidos</span>
           </label>
         </div>
         <div className="overflow-x-auto">
           <table className="w-full text-left text-xs">
-            <thead className="bg-slate-50 text-slate-500 uppercase text-[11px] font-medium border-b border-slate-200 tracking-wider">
+            <thead className="bg-slate-50/70 text-slate-400 uppercase text-[11px] font-bold border-b border-slate-100 tracking-wider">
               <tr>
                 <th className="px-4 py-3">Contrato &amp; Lote</th>
                 <th className="px-4 py-3">Propietario / Contacto</th>
@@ -1500,21 +1523,21 @@ export const CobranzasModule: React.FC = () => {
         </div>
 
         {/* Pagination Footer */}
-        <div className="p-3 bg-white border-t border-slate-200 flex flex-col sm:flex-row items-center justify-between gap-3 text-xs text-slate-500">
-          <div className="flex items-center gap-2">
-            <span>Página <b>{currentPage}</b> de <b>{totalPages}</b></span>
+        <div className="px-6 py-4 bg-white border-t border-slate-100 flex flex-col sm:flex-row items-center justify-between gap-3 text-xs text-slate-500">
+          <div className="flex items-center gap-2 font-medium">
+            <span>Página <b className="text-slate-800">{currentPage}</b> de <b className="text-slate-800">{totalPages}</b></span>
             <span>•</span>
-            <span>Total: <b>{filteredCobranzas.length}</b> contratos</span>
+            <span>Total: <b className="text-slate-800">{filteredCobranzas.length}</b> contratos</span>
           </div>
 
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-2.5">
             <select
               value={pageSize}
               onChange={(e) => {
                 setPageSize(Number(e.target.value));
                 setCurrentPage(1);
               }}
-              className="px-2 py-1 bg-white border border-slate-200 rounded-md text-slate-700 text-xs focus:outline-none"
+              className="px-3 py-1.5 bg-slate-50 hover:bg-white border border-slate-200 rounded-xl text-slate-700 text-xs font-medium focus:outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-500 cursor-pointer shadow-2xs transition-all"
             >
               <option value={15}>15 por página</option>
               <option value={25}>25 por página</option>
@@ -1524,14 +1547,14 @@ export const CobranzasModule: React.FC = () => {
             <button
               onClick={() => setCurrentPage(prev => Math.max(1, prev - 1))}
               disabled={currentPage === 1}
-              className="p-1 rounded-md border border-slate-200 text-slate-600 hover:bg-slate-50 disabled:opacity-40 disabled:cursor-not-allowed"
+              className="w-8 h-8 flex items-center justify-center rounded-xl border border-slate-200 bg-white text-slate-600 hover:text-slate-900 hover:bg-slate-50 disabled:opacity-40 disabled:cursor-not-allowed shadow-2xs active:scale-95 transition-all cursor-pointer"
             >
               <ChevronLeft className="w-4 h-4" />
             </button>
             <button
               onClick={() => setCurrentPage(prev => Math.min(totalPages, prev + 1))}
               disabled={currentPage >= totalPages}
-              className="p-1 rounded-md border border-slate-200 text-slate-600 hover:bg-slate-50 disabled:opacity-40 disabled:cursor-not-allowed"
+              className="w-8 h-8 flex items-center justify-center rounded-xl border border-slate-200 bg-white text-slate-600 hover:text-slate-900 hover:bg-slate-50 disabled:opacity-40 disabled:cursor-not-allowed shadow-2xs active:scale-95 transition-all cursor-pointer"
             >
               <ChevronRight className="w-4 h-4" />
             </button>

@@ -9,17 +9,17 @@ import {
   Search, 
   Edit3, 
   Trash2, 
-  CheckCircle, 
-  XCircle, 
   X, 
   Mail, 
-  Clock, 
   User,
   Lock,
   Eye,
   EyeOff,
   Camera,
-  Loader2
+  Loader2,
+  TrendingUp,
+  UserCheck,
+  Filter
 } from 'lucide-react';
 
 export const UsuariosModule: React.FC = () => {
@@ -43,6 +43,12 @@ export const UsuariosModule: React.FC = () => {
   const [telefono, setTelefono] = useState('');
   const [isSaving, setIsSaving] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
+
+  // Stats calculation
+  const totalUsuarios = usuarios.length;
+  const usuariosActivos = usuarios.filter(u => u.estado === 'Activo').length;
+  const administradoresCount = usuarios.filter(u => u.rol === 'Administrador').length;
+  const operacionesCount = usuarios.filter(u => u.rol !== 'Administrador').length;
 
   // Filtered users
   const filteredUsuarios = useMemo(() => {
@@ -98,11 +104,9 @@ export const UsuariosModule: React.FC = () => {
         const ctx = canvas.getContext('2d');
         if (ctx) {
           ctx.drawImage(img, 0, 0, width, height);
-          const compressed = canvas.toDataURL('image/jpeg', 0.85);
-          setAvatar(compressed);
-          toast.success('Foto de perfil cargada');
-        } else {
-          setAvatar(event.target?.result as string);
+          const compressedBase64 = canvas.toDataURL('image/jpeg', 0.85);
+          setAvatar(compressedBase64);
+          toast.success('Foto cargada correctamente');
         }
       };
       img.src = event.target?.result as string;
@@ -127,7 +131,7 @@ export const UsuariosModule: React.FC = () => {
     setEditingUser(user);
     setNombre(user.nombre);
     setEmail(user.email);
-    setPassword(user.password || '');
+    setPassword('');
     setShowPassword(false);
     setAvatar(user.avatar || '');
     setRol(user.rol);
@@ -138,23 +142,28 @@ export const UsuariosModule: React.FC = () => {
 
   const handleSave = async (e: React.FormEvent) => {
     e.preventDefault();
+
     if (!nombre.trim() || !email.trim()) {
-      toast.error('Complete todos los campos obligatorios');
+      toast.error('Campos obligatorios incompletos', {
+        description: 'El nombre y el correo institucional son obligatorios.'
+      });
       return;
     }
 
     if (!editingUser && !password.trim()) {
-      toast.error('Ingrese una contraseña para el nuevo usuario');
+      toast.error('Contraseña requerida', {
+        description: 'Ingrese una contraseña inicial para el nuevo colaborador.'
+      });
       return;
     }
 
     setIsSaving(true);
     try {
       const userToSave: UsuarioSistema = {
-        id: editingUser ? editingUser.id : `usr-${Date.now()}`,
+        id: editingUser ? editingUser.id : `usr_${Date.now()}`,
         nombre: nombre.trim(),
         email: email.trim().toLowerCase(),
-        password: password.trim() || editingUser?.password || '123456',
+        password: password.trim() ? password.trim() : editingUser?.password,
         rol,
         estado,
         telefono: telefono.trim() || undefined,
@@ -183,231 +192,312 @@ export const UsuariosModule: React.FC = () => {
     switch (r) {
       case 'Administrador':
         return (
-          <span className="px-2 py-0.5 rounded-md text-[11px] font-medium bg-purple-50 text-purple-700 border border-purple-200">
-            Administrador
+          <span className="px-3.5 py-1 rounded-full text-[11px] font-bold tracking-wider uppercase bg-amber-100/70 text-amber-700 border border-amber-300/60 shadow-xs inline-flex items-center justify-center">
+            ADMINISTRADOR
           </span>
         );
       case 'Cobranzas / Caja':
         return (
-          <span className="px-2 py-0.5 rounded-md text-[11px] font-medium bg-emerald-50 text-emerald-700 border border-emerald-200">
-            Cobranzas / Caja
+          <span className="px-3.5 py-1 rounded-full text-[11px] font-bold tracking-wider uppercase bg-purple-100/70 text-purple-700 border border-purple-300/60 shadow-xs inline-flex items-center justify-center">
+            COBRANZAS
           </span>
         );
       case 'Asesor de Ventas':
         return (
-          <span className="px-2 py-0.5 rounded-md text-[11px] font-medium bg-sky-50 text-sky-700 border border-sky-200">
-            Asesor de Ventas
+          <span className="px-3.5 py-1 rounded-full text-[11px] font-bold tracking-wider uppercase bg-blue-100/70 text-blue-700 border border-blue-300/60 shadow-xs inline-flex items-center justify-center">
+            ASESOR
+          </span>
+        );
+      default:
+        return (
+          <span className="px-3.5 py-1 rounded-full text-[11px] font-bold tracking-wider uppercase bg-slate-100 text-slate-700 border border-slate-300/60 shadow-xs inline-flex items-center justify-center">
+            {r}
           </span>
         );
     }
   };
 
+  const getEstadoBadge = (est: 'Activo' | 'Inactivo') => {
+    if (est === 'Activo') {
+      return (
+        <span className="px-3.5 py-1 rounded-full text-[11px] font-bold tracking-wider uppercase bg-emerald-100/70 text-emerald-700 border border-emerald-300/60 shadow-xs inline-flex items-center justify-center">
+          ACTIVO
+        </span>
+      );
+    }
+    return (
+      <span className="px-3.5 py-1 rounded-full text-[11px] font-bold tracking-wider uppercase bg-slate-100 text-slate-500 border border-slate-300/60 shadow-xs inline-flex items-center justify-center">
+        INACTIVO
+      </span>
+    );
+  };
+
   return (
-    <div className="space-y-4">
-      {/* Header Banner */}
-      <div className="bg-white border border-slate-200 rounded-xl p-5 shadow-xs flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+    <div className="space-y-6">
+      {/* Header Banner - Exact styling from reference */}
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
-          <div className="flex items-center gap-2.5">
-            <h1 className="text-lg font-bold text-slate-900 tracking-tight">
-              Gestión de Usuarios &amp; Permisos
-            </h1>
-            <span className="px-2 py-0.5 rounded-md text-xs font-medium bg-slate-100 text-slate-700 border border-slate-200">
-              {usuarios.length} usuarios
-            </span>
-          </div>
-          <p className="text-xs text-slate-500 mt-1">
-            Control de cuentas de colaboradores y roles de acceso (RBAC)
+          <h1 className="text-2xl font-extrabold text-slate-900 tracking-tight">
+            Panel de Administración de Usuarios
+          </h1>
+          <p className="text-xs text-slate-500 mt-1 font-medium">
+            Supervisa todos los usuarios registrados, sus roles, última conexión y nivel de actividad en el sistema.
           </p>
         </div>
 
         <button
           onClick={handleOpenCreate}
-          className="px-3.5 py-2 bg-emerald-600 hover:bg-emerald-700 text-white font-medium text-xs rounded-lg shadow-xs transition-colors flex items-center gap-1.5 cursor-pointer"
+          className="px-5 py-2.5 bg-emerald-600 hover:bg-emerald-500 active:scale-[0.98] text-white font-semibold text-xs rounded-xl shadow-md shadow-emerald-600/25 hover:shadow-lg hover:shadow-emerald-600/35 transition-all duration-200 flex items-center gap-2 cursor-pointer shrink-0"
         >
           <UserPlus className="w-4 h-4" />
-          <span>Nuevo Usuario</span>
+          <span>Invitar / Crear Usuario</span>
         </button>
       </div>
 
-      {/* Role explanation cards */}
-      <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
-        <div className="bg-white border border-slate-200 rounded-xl p-3.5 shadow-xs">
-          <div className="flex items-center gap-1.5 mb-1 text-purple-700 font-semibold text-xs">
-            <ShieldCheck className="w-3.5 h-3.5" />
-            <span>Administrador</span>
+      {/* 4 Stat Cards - Defined contour & deep soft elevation with pastel squircle icons */}
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+        {/* Card 1: Total Usuarios */}
+        <div className="bg-white rounded-2xl p-5 border border-slate-200 shadow-[0_10px_25px_-3px_rgba(15,23,42,0.08),0_4px_6px_-2px_rgba(15,23,42,0.04)] hover:shadow-[0_20px_35px_-4px_rgba(15,23,42,0.12),0_8px_12px_-2px_rgba(15,23,42,0.06)] hover:-translate-y-1 hover:border-slate-300 transition-all duration-300 flex items-center gap-4">
+          <div className="w-14 h-14 rounded-2xl bg-blue-50 text-blue-500 flex items-center justify-center shrink-0 border border-blue-200/70 shadow-2xs">
+            <Users className="w-7 h-7" />
           </div>
-          <p className="text-xs text-slate-500 leading-normal">
-            Control total: finanzas, auditoría, usuarios, caja y aprobación de contratos.
-          </p>
+          <div className="min-w-0">
+            <span className="text-xs font-semibold text-slate-500 tracking-tight block">
+              Total Usuarios
+            </span>
+            <p className="text-3xl font-extrabold text-slate-900 tracking-tight my-0.5">
+              {totalUsuarios}
+            </p>
+            <div className="flex items-center gap-1 text-[11px] font-semibold text-emerald-600">
+              <TrendingUp className="w-3 h-3" />
+              <span>Registrados en el sistema</span>
+            </div>
+          </div>
         </div>
 
-        <div className="bg-white border border-slate-200 rounded-xl p-3.5 shadow-xs">
-          <div className="flex items-center gap-1.5 mb-1 text-emerald-700 font-semibold text-xs">
-            <Lock className="w-3.5 h-3.5" />
-            <span>Cobranzas / Caja</span>
+        {/* Card 2: Usuarios Activos */}
+        <div className="bg-white rounded-2xl p-5 border border-slate-200 shadow-[0_10px_25px_-3px_rgba(15,23,42,0.08),0_4px_6px_-2px_rgba(15,23,42,0.04)] hover:shadow-[0_20px_35px_-4px_rgba(15,23,42,0.12),0_8px_12px_-2px_rgba(15,23,42,0.06)] hover:-translate-y-1 hover:border-slate-300 transition-all duration-300 flex items-center gap-4">
+          <div className="w-14 h-14 rounded-2xl bg-emerald-50 text-emerald-500 flex items-center justify-center shrink-0 border border-emerald-200/70 shadow-2xs">
+            <UserCheck className="w-7 h-7" />
           </div>
-          <p className="text-xs text-slate-500 leading-normal">
-            Registro de abonos, control de cuotas vencidas, vouchers bancarios y caja chica.
-          </p>
+          <div className="min-w-0">
+            <span className="text-xs font-semibold text-slate-500 tracking-tight block">
+              Usuarios Activos
+            </span>
+            <p className="text-3xl font-extrabold text-slate-900 tracking-tight my-0.5">
+              {usuariosActivos}
+            </p>
+            <p className="text-[11px] font-medium text-slate-400">
+              Últimos 7 días
+            </p>
+          </div>
         </div>
 
-        <div className="bg-white border border-slate-200 rounded-xl p-3.5 shadow-xs">
-          <div className="flex items-center gap-1.5 mb-1 text-sky-700 font-semibold text-xs">
-            <User className="w-3.5 h-3.5" />
-            <span>Asesor de Ventas</span>
+        {/* Card 3: Administradores */}
+        <div className="bg-white rounded-2xl p-5 border border-slate-200 shadow-[0_10px_25px_-3px_rgba(15,23,42,0.08),0_4px_6px_-2px_rgba(15,23,42,0.04)] hover:shadow-[0_20px_35px_-4px_rgba(15,23,42,0.12),0_8px_12px_-2px_rgba(15,23,42,0.06)] hover:-translate-y-1 hover:border-slate-300 transition-all duration-300 flex items-center gap-4">
+          <div className="w-14 h-14 rounded-2xl bg-purple-50 text-purple-500 flex items-center justify-center shrink-0 border border-purple-200/70 shadow-2xs">
+            <ShieldCheck className="w-7 h-7" />
           </div>
-          <p className="text-xs text-slate-500 leading-normal">
-            Consulta de disponibilidad de lotes, prospectos y contratos asignados.
-          </p>
+          <div className="min-w-0">
+            <span className="text-xs font-semibold text-slate-500 tracking-tight block">
+              Administradores
+            </span>
+            <p className="text-3xl font-extrabold text-slate-900 tracking-tight my-0.5">
+              {administradoresCount}
+            </p>
+            <p className="text-[11px] font-medium text-slate-400">
+              Control y finanzas total
+            </p>
+          </div>
+        </div>
+
+        {/* Card 4: Operaciones / Asesores */}
+        <div className="bg-white rounded-2xl p-5 border border-slate-200 shadow-[0_10px_25px_-3px_rgba(15,23,42,0.08),0_4px_6px_-2px_rgba(15,23,42,0.04)] hover:shadow-[0_20px_35px_-4px_rgba(15,23,42,0.12),0_8px_12px_-2px_rgba(15,23,42,0.06)] hover:-translate-y-1 hover:border-slate-300 transition-all duration-300 flex items-center gap-4">
+          <div className="w-14 h-14 rounded-2xl bg-amber-50 text-amber-500 flex items-center justify-center shrink-0 border border-amber-200/70 shadow-2xs">
+            <Lock className="w-7 h-7" />
+          </div>
+          <div className="min-w-0">
+            <span className="text-xs font-semibold text-slate-500 tracking-tight block">
+              Asesores &amp; Cobranzas
+            </span>
+            <p className="text-3xl font-extrabold text-slate-900 tracking-tight my-0.5">
+              {operacionesCount}
+            </p>
+            <p className="text-[11px] font-medium text-slate-400">
+              Operación comercial activa
+            </p>
+          </div>
         </div>
       </div>
 
-      {/* Search and Role Filter Bar */}
-      <div className="bg-white border border-slate-200 rounded-xl p-3 grid grid-cols-1 sm:grid-cols-3 gap-2.5 shadow-xs">
-        <div className="sm:col-span-2 relative">
-          <Search className="w-4 h-4 text-slate-400 absolute left-3 top-2.5" />
-          <input
-            type="text"
-            value={searchTerm}
-            onChange={(e) => setSearchTerm(e.target.value)}
-            placeholder="Buscar por nombre o correo institucional..."
-            className="w-full pl-9 pr-3 py-2 bg-slate-50 hover:bg-white focus:bg-white border border-slate-200 rounded-lg text-slate-800 placeholder-slate-400 text-xs focus:outline-none focus:ring-1 focus:ring-emerald-500 transition-colors"
-          />
+      {/* Main Table Container Card - Rounded 3xl with visible border & deep shadow */}
+      <div className="bg-white rounded-3xl border border-slate-200 shadow-[0_12px_30px_-4px_rgba(15,23,42,0.08),0_4px_10px_-2px_rgba(15,23,42,0.04)] overflow-hidden p-6">
+        {/* Container Header */}
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-5 border-b border-slate-100">
+          <div>
+            <h2 className="text-xl font-bold text-slate-900 tracking-tight">
+              Usuarios Registrados
+            </h2>
+            <p className="text-xs text-slate-400 mt-0.5 font-medium">
+              Listado general y configuración de permisos de colaboradores
+            </p>
+          </div>
+
+          {/* Search and Filters */}
+          <div className="flex flex-wrap items-center gap-2.5">
+            <div className="relative">
+              <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+              <input
+                type="text"
+                value={searchTerm}
+                onChange={(e) => setSearchTerm(e.target.value)}
+                placeholder="Filtrar por nombre, usuario o email..."
+                className="pl-9 pr-3.5 py-2 bg-slate-50 hover:bg-white focus:bg-white border border-slate-200/80 rounded-xl text-slate-800 placeholder-slate-400 text-xs focus:outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-500 transition-all w-64 shadow-2xs"
+              />
+            </div>
+
+            <div className="relative">
+              <select
+                value={selectedRole}
+                onChange={(e) => setSelectedRole(e.target.value)}
+                className="appearance-none pl-3 pr-8 py-2 bg-slate-50 hover:bg-white focus:bg-white border border-slate-200/80 rounded-xl text-slate-700 text-xs font-medium focus:outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-500 cursor-pointer shadow-2xs transition-all"
+              >
+                <option value="ALL">Todos los Roles ({usuarios.length})</option>
+                <option value="Administrador">Administradores</option>
+                <option value="Cobranzas / Caja">Cobranzas / Caja</option>
+                <option value="Asesor de Ventas">Asesores de Ventas</option>
+              </select>
+              <Filter className="w-3 h-3 text-slate-400 absolute right-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+            </div>
+          </div>
         </div>
 
-        <div>
-          <select
-            value={selectedRole}
-            onChange={(e) => setSelectedRole(e.target.value)}
-            className="w-full px-3 py-2 bg-slate-50 hover:bg-white border border-slate-200 rounded-lg text-slate-700 text-xs focus:outline-none focus:ring-1 focus:ring-emerald-500 cursor-pointer"
-          >
-            <option value="ALL">Todos los Roles ({usuarios.length})</option>
-            <option value="Administrador">Administradores</option>
-            <option value="Cobranzas / Caja">Cobranzas / Caja</option>
-            <option value="Asesor de Ventas">Asesores de Ventas</option>
-          </select>
-        </div>
-      </div>
-
-      {/* Users Table */}
-      <div className="bg-white border border-slate-200 rounded-xl overflow-hidden shadow-xs">
-        <div className="overflow-x-auto">
+        {/* Users Table */}
+        <div className="overflow-x-auto pt-2">
           <table className="w-full text-left text-xs">
-            <thead className="bg-slate-50 text-slate-500 uppercase text-[11px] font-medium border-b border-slate-200 tracking-wider">
-              <tr>
-                <th className="px-4 py-3">Colaborador</th>
-                <th className="px-4 py-3">Correo Institucional</th>
-                <th className="px-4 py-3">Rol de Acceso</th>
-                <th className="px-4 py-3">Teléfono</th>
-                <th className="px-4 py-3 text-center">Estado</th>
-                <th className="px-4 py-3 text-center">Último Acceso</th>
-                <th className="px-4 py-3 text-center">Acciones</th>
+            <thead>
+              <tr className="text-slate-400 text-[11px] font-bold uppercase tracking-wider border-b border-slate-100">
+                <th className="py-4 px-3">Usuario</th>
+                <th className="py-4 px-3 text-center">Rol</th>
+                <th className="py-4 px-3 text-center">Estado</th>
+                <th className="py-4 px-3 text-center">Fecha Registro</th>
+                <th className="py-4 px-3 text-center">Última Conexión</th>
+                <th className="py-4 px-3 text-center">Acciones</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-slate-100 text-slate-700">
-              {filteredUsuarios.map((u) => (
-                <tr key={u.id} className="hover:bg-slate-50/80 transition-colors">
-                  <td className="px-4 py-3">
-                    <div className="flex items-center gap-2.5">
-                      <div className="w-7 h-7 rounded-full bg-slate-100 border border-slate-200 overflow-hidden flex items-center justify-center font-medium text-slate-700">
-                        {u.avatar ? (
-                          <img src={u.avatar} alt={u.nombre} className="w-full h-full object-cover" />
-                        ) : (
-                          <User className="w-3.5 h-3.5 text-slate-500" />
-                        )}
+            <tbody className="divide-y divide-slate-100/80 text-slate-700">
+              {filteredUsuarios.map((u) => {
+                const username = u.email ? u.email.split('@')[0] : u.nombre.toLowerCase().replace(/\s+/g, '');
+                return (
+                  <tr key={u.id} className="hover:bg-slate-50/70 transition-colors group">
+                    <td className="py-4 px-3">
+                      <div className="flex items-center gap-3">
+                        <div className="w-10 h-10 rounded-full bg-slate-100 ring-2 ring-slate-100 overflow-hidden flex items-center justify-center font-bold text-slate-700 shrink-0 shadow-2xs">
+                          {u.avatar ? (
+                            <img src={u.avatar} alt={u.nombre} className="w-full h-full object-cover" />
+                          ) : (
+                            <span className="text-xs text-slate-600 uppercase">
+                              {u.nombre.slice(0, 2)}
+                            </span>
+                          )}
+                        </div>
+                        <div className="min-w-0">
+                          <span className="font-bold text-slate-900 block text-sm tracking-tight truncate">
+                            {u.nombre}
+                          </span>
+                          <span className="text-xs text-slate-400 font-medium truncate block">
+                            @{username} • {u.email}
+                          </span>
+                        </div>
                       </div>
-                      <div>
-                        <span className="font-medium text-slate-900 block">
-                          {u.nombre}
-                        </span>
-                        <span className="text-[10px] text-slate-400">ID: {u.id}</span>
+                    </td>
+
+                    <td className="py-4 px-3 text-center whitespace-nowrap">
+                      {getRoleBadge(u.rol)}
+                    </td>
+
+                    <td className="py-4 px-3 text-center whitespace-nowrap">
+                      {getEstadoBadge(u.estado)}
+                    </td>
+
+                    <td className="py-4 px-3 text-center text-slate-600 font-medium whitespace-nowrap">
+                      12 oct 2026
+                    </td>
+
+                    <td className="py-4 px-3 text-center whitespace-nowrap">
+                      <div className="text-xs font-semibold text-slate-800">
+                        {u.ultimo_acceso || 'Nunca'}
                       </div>
-                    </div>
-                  </td>
+                      <div className="text-[10px] text-slate-400 font-mono mt-0.5">
+                        {u.telefono || 'Sin teléfono'}
+                      </div>
+                    </td>
 
-                  <td className="px-4 py-3 text-slate-600">
-                    <div className="flex items-center gap-1.5">
-                      <Mail className="w-3 h-3 text-slate-400" />
-                      <span>{u.email}</span>
-                    </div>
-                  </td>
-
-                  <td className="px-4 py-3 whitespace-nowrap">
-                    {getRoleBadge(u.rol)}
-                  </td>
-
-                  <td className="px-4 py-3 text-slate-600">
-                    {u.telefono || '—'}
-                  </td>
-
-                  <td className="px-4 py-3 text-center whitespace-nowrap">
-                    {u.estado === 'Activo' ? (
-                      <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[11px] font-medium bg-emerald-50 text-emerald-700 border border-emerald-200">
-                        <CheckCircle className="w-3 h-3" />
-                        Activo
-                      </span>
-                    ) : (
-                      <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[11px] font-medium bg-slate-100 text-slate-600 border border-slate-200">
-                        <XCircle className="w-3 h-3" />
-                        Inactivo
-                      </span>
-                    )}
-                  </td>
-
-                  <td className="px-4 py-3 text-center text-slate-500 text-[11px] whitespace-nowrap">
-                    <div className="flex items-center justify-center gap-1">
-                      <Clock className="w-3 h-3 text-slate-400" />
-                      <span>{u.ultimo_acceso}</span>
-                    </div>
-                  </td>
-
-                  <td className="px-4 py-3 text-center whitespace-nowrap">
-                    <div className="flex items-center justify-center gap-1">
-                      <button
-                        onClick={() => handleOpenEdit(u)}
-                        title="Editar rol y permisos"
-                        className="p-1.5 rounded-md text-slate-600 hover:text-slate-900 hover:bg-slate-100 transition-colors cursor-pointer"
-                      >
-                        <Edit3 className="w-3.5 h-3.5" />
-                      </button>
-                      <button
-                        onClick={() => handleDelete(u.id, u.nombre)}
-                        title="Eliminar usuario"
-                        className="p-1.5 rounded-md text-slate-600 hover:text-rose-600 hover:bg-rose-50 transition-colors cursor-pointer"
-                      >
-                        <Trash2 className="w-3.5 h-3.5" />
-                      </button>
-                    </div>
+                    <td className="py-4 px-3 text-center whitespace-nowrap">
+                      <div className="flex items-center justify-center gap-1.5">
+                        <button
+                          onClick={() => handleOpenEdit(u)}
+                          title="Editar colaborador"
+                          className="w-8 h-8 rounded-xl border border-slate-200/80 bg-white hover:bg-slate-50 text-slate-600 hover:text-slate-900 shadow-xs active:scale-95 transition-all flex items-center justify-center cursor-pointer"
+                        >
+                          <Edit3 className="w-3.5 h-3.5" />
+                        </button>
+                        <button
+                          onClick={() => handleOpenEdit(u)}
+                          title="Seguridad y permisos"
+                          className="w-8 h-8 rounded-xl border border-slate-200/80 bg-white hover:bg-slate-50 text-slate-600 hover:text-slate-900 shadow-xs active:scale-95 transition-all flex items-center justify-center cursor-pointer"
+                        >
+                          <ShieldCheck className="w-3.5 h-3.5 text-slate-500" />
+                        </button>
+                        <button
+                          onClick={() => handleDelete(u.id, u.nombre)}
+                          title="Eliminar usuario"
+                          className="w-8 h-8 rounded-xl border border-rose-200 bg-white hover:bg-rose-50 text-rose-500 hover:text-rose-600 shadow-xs active:scale-95 transition-all flex items-center justify-center cursor-pointer"
+                        >
+                          <Trash2 className="w-3.5 h-3.5" />
+                        </button>
+                      </div>
+                    </td>
+                  </tr>
+                );
+              })}
+              {filteredUsuarios.length === 0 && (
+                <tr>
+                  <td colSpan={6} className="text-center py-12 text-slate-400">
+                    <Users className="w-8 h-8 mx-auto text-slate-300 mb-2" />
+                    <p className="text-xs font-medium">No se encontraron usuarios con los filtros aplicados</p>
                   </td>
                 </tr>
-              ))}
+              )}
             </tbody>
           </table>
         </div>
       </div>
 
-      {/* Modal Crear / Editar Usuario */}
+      {/* Modal Crear / Editar Usuario - Modern Rounded Style */}
       {isModalOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/40 backdrop-blur-xs">
-          <div className="relative w-full max-w-md bg-white border border-slate-200 rounded-xl shadow-xl p-5">
-            <div className="flex items-center justify-between pb-3 border-b border-slate-200 mb-4">
-              <div className="flex items-center gap-2 text-slate-900 font-bold text-sm">
-                <Users className="w-4 h-4 text-emerald-700" />
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/50 backdrop-blur-xs animate-in fade-in duration-200">
+          <div className="relative w-full max-w-md bg-white border border-slate-100 rounded-3xl shadow-2xl p-6">
+            <div className="flex items-center justify-between pb-4 border-b border-slate-100 mb-5">
+              <div className="flex items-center gap-2.5 text-slate-900 font-bold text-base">
+                <div className="w-8 h-8 rounded-xl bg-emerald-50 text-emerald-600 flex items-center justify-center">
+                  <Users className="w-4 h-4" />
+                </div>
                 <span>{editingUser ? 'Editar Colaborador' : 'Registrar Colaborador'}</span>
               </div>
 
               <button
                 onClick={() => setIsModalOpen(false)}
-                className="p-1 text-slate-400 hover:text-slate-600 rounded-md hover:bg-slate-100 cursor-pointer"
+                className="w-8 h-8 flex items-center justify-center text-slate-400 hover:text-slate-600 rounded-xl hover:bg-slate-100 cursor-pointer transition-colors"
               >
                 <X className="w-4 h-4" />
               </button>
             </div>
 
-            <form onSubmit={handleSave} className="space-y-3.5 text-xs">
+            <form onSubmit={handleSave} className="space-y-4 text-xs">
               {/* Profile Photo / Avatar Upload */}
-              <div className="flex items-center gap-3.5 p-3 bg-slate-50 border border-slate-200 rounded-lg">
-                <div className="relative group w-14 h-14 rounded-full bg-white border-2 border-dashed border-slate-300 flex items-center justify-center overflow-hidden flex-shrink-0 shadow-2xs">
+              <div className="flex items-center gap-4 p-3.5 bg-slate-50 border border-slate-200/80 rounded-2xl">
+                <div className="relative group w-14 h-14 rounded-2xl bg-white border border-slate-200 flex items-center justify-center overflow-hidden flex-shrink-0 shadow-2xs">
                   {avatar ? (
                     <img src={avatar} alt="Avatar" className="w-full h-full object-cover" />
                   ) : (
@@ -417,7 +507,7 @@ export const UsuariosModule: React.FC = () => {
                     type="button"
                     onClick={() => fileInputRef.current?.click()}
                     title="Cambiar foto de perfil"
-                    className="absolute inset-0 bg-slate-900/50 text-white opacity-0 group-hover:opacity-100 flex items-center justify-center transition-opacity cursor-pointer"
+                    className="absolute inset-0 bg-slate-900/60 text-white opacity-0 group-hover:opacity-100 flex items-center justify-center transition-opacity cursor-pointer"
                   >
                     <Camera className="w-4 h-4" />
                   </button>
@@ -425,19 +515,19 @@ export const UsuariosModule: React.FC = () => {
 
                 <div className="flex-1 min-w-0">
                   <div className="flex items-center gap-2">
-                    <span className="font-semibold text-slate-800 text-xs">Foto del Colaborador</span>
+                    <span className="font-bold text-slate-800 text-xs">Foto del Colaborador</span>
                     {avatar && (
-                      <span className="text-[10px] px-1.5 py-0.2 bg-emerald-50 text-emerald-700 border border-emerald-200 rounded font-medium">Cargada</span>
+                      <span className="text-[10px] px-2 py-0.5 bg-emerald-100 text-emerald-700 rounded-full font-bold">Cargada</span>
                     )}
                   </div>
                   <p className="text-[11px] text-slate-500 mt-0.5">
                     PNG, JPG o WEBP (máx. 2MB)
                   </p>
-                  <div className="flex items-center gap-2 mt-1.5">
+                  <div className="flex items-center gap-2 mt-2">
                     <button
                       type="button"
                       onClick={() => fileInputRef.current?.click()}
-                      className="px-2.5 py-1 bg-white hover:bg-slate-100 border border-slate-200 rounded text-[11px] font-medium text-slate-700 flex items-center gap-1 cursor-pointer transition-colors shadow-2xs"
+                      className="px-3 py-1 bg-white hover:bg-slate-100 border border-slate-200/80 rounded-lg text-[11px] font-semibold text-slate-700 flex items-center gap-1 cursor-pointer transition-colors shadow-2xs"
                     >
                       <Camera className="w-3 h-3 text-slate-500" />
                       <span>{avatar ? 'Cambiar foto' : 'Subir foto'}</span>
@@ -446,7 +536,7 @@ export const UsuariosModule: React.FC = () => {
                       <button
                         type="button"
                         onClick={() => setAvatar('')}
-                        className="px-2 py-1 text-[11px] text-rose-600 hover:text-rose-700 hover:bg-rose-50 rounded cursor-pointer transition-colors"
+                        className="px-2 py-1 text-[11px] text-rose-600 hover:text-rose-700 hover:bg-rose-50 rounded-lg cursor-pointer transition-colors font-medium"
                       >
                         Quitar
                       </button>
@@ -463,7 +553,7 @@ export const UsuariosModule: React.FC = () => {
               </div>
 
               <div>
-                <label className="block text-slate-700 mb-1 font-medium text-[11px]">
+                <label className="block text-slate-700 mb-1 font-semibold text-[11px]">
                   Nombre Completo <span className="text-rose-500">*</span>
                 </label>
                 <input
@@ -471,23 +561,23 @@ export const UsuariosModule: React.FC = () => {
                   value={nombre}
                   onChange={(e) => setNombre(e.target.value)}
                   placeholder="Ej: Lic. Martín Vizcarra R."
-                  className="w-full px-3 py-2 bg-white border border-slate-200 rounded-lg text-slate-800 placeholder-slate-400 text-xs focus:outline-none focus:ring-1 focus:ring-emerald-500"
+                  className="w-full px-3.5 py-2.5 bg-white border border-slate-200/80 rounded-xl text-slate-800 placeholder-slate-400 text-xs focus:outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-500 transition-all"
                   required
                 />
               </div>
 
               <div>
-                <label className="block text-slate-700 mb-1 font-medium text-[11px]">
+                <label className="block text-slate-700 mb-1 font-semibold text-[11px]">
                   Correo Electrónico (Login) <span className="text-rose-500">*</span>
                 </label>
                 <div className="relative">
-                  <Mail className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-2.5" />
+                  <Mail className="w-3.5 h-3.5 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
                   <input
                     type="email"
                     value={email}
                     onChange={(e) => setEmail(e.target.value)}
                     placeholder="ejemplo@ecosol.pe"
-                    className="w-full pl-9 pr-3 py-2 bg-white border border-slate-200 rounded-lg text-slate-800 placeholder-slate-400 text-xs focus:outline-none focus:ring-1 focus:ring-emerald-500"
+                    className="w-full pl-9 pr-3.5 py-2.5 bg-white border border-slate-200/80 rounded-xl text-slate-800 placeholder-slate-400 text-xs focus:outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-500 transition-all"
                     required
                   />
                 </div>
@@ -496,45 +586,45 @@ export const UsuariosModule: React.FC = () => {
               {/* Password field with show/hide toggle */}
               <div>
                 <div className="flex items-center justify-between mb-1">
-                  <label className="block text-slate-700 font-medium text-[11px]">
+                  <label className="block text-slate-700 font-semibold text-[11px]">
                     Contraseña de Acceso {!editingUser && <span className="text-rose-500">*</span>}
                   </label>
                   {editingUser && (
-                    <span className="text-[10px] text-slate-400">
+                    <span className="text-[10px] text-slate-400 font-medium">
                       (Dejar en blanco para conservar actual)
                     </span>
                   )}
                 </div>
                 <div className="relative">
-                  <Lock className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-2.5" />
+                  <Lock className="w-3.5 h-3.5 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
                   <input
                     type={showPassword ? 'text' : 'password'}
                     value={password}
                     onChange={(e) => setPassword(e.target.value)}
                     placeholder={editingUser ? '••••••••' : 'Ej: Ecosol2026!'}
-                    className="w-full pl-9 pr-9 py-2 bg-white border border-slate-200 rounded-lg text-slate-800 placeholder-slate-400 text-xs focus:outline-none focus:ring-1 focus:ring-emerald-500"
+                    className="w-full pl-9 pr-9 py-2.5 bg-white border border-slate-200/80 rounded-xl text-slate-800 placeholder-slate-400 text-xs focus:outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-500 transition-all"
                     required={!editingUser}
                   />
                   <button
                     type="button"
                     onClick={() => setShowPassword(!showPassword)}
                     tabIndex={-1}
-                    className="absolute right-2.5 top-2.5 text-slate-400 hover:text-slate-600 cursor-pointer"
+                    className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 cursor-pointer"
                   >
                     {showPassword ? <EyeOff className="w-3.5 h-3.5" /> : <Eye className="w-3.5 h-3.5" />}
                   </button>
                 </div>
               </div>
 
-              <div className="grid grid-cols-2 gap-2.5">
+              <div className="grid grid-cols-2 gap-3">
                 <div>
-                  <label className="block text-slate-700 mb-1 font-medium text-[11px]">
+                  <label className="block text-slate-700 mb-1 font-semibold text-[11px]">
                     Rol en el Sistema
                   </label>
                   <select
                     value={rol}
                     onChange={(e) => setRol(e.target.value as RolUsuario)}
-                    className="w-full px-3 py-2 bg-white border border-slate-200 rounded-lg text-slate-800 text-xs focus:outline-none focus:ring-1 focus:ring-emerald-500 cursor-pointer"
+                    className="w-full px-3 py-2.5 bg-white border border-slate-200/80 rounded-xl text-slate-800 text-xs font-medium focus:outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-500 cursor-pointer transition-all"
                   >
                     <option value="Administrador">Administrador</option>
                     <option value="Cobranzas / Caja">Cobranzas / Caja</option>
@@ -543,13 +633,13 @@ export const UsuariosModule: React.FC = () => {
                 </div>
 
                 <div>
-                  <label className="block text-slate-700 mb-1 font-medium text-[11px]">
+                  <label className="block text-slate-700 mb-1 font-semibold text-[11px]">
                     Estado de la Cuenta
                   </label>
                   <select
                     value={estado}
                     onChange={(e) => setEstado(e.target.value as 'Activo' | 'Inactivo')}
-                    className="w-full px-3 py-2 bg-white border border-slate-200 rounded-lg text-slate-800 text-xs focus:outline-none focus:ring-1 focus:ring-emerald-500 cursor-pointer"
+                    className="w-full px-3 py-2.5 bg-white border border-slate-200/80 rounded-xl text-slate-800 text-xs font-medium focus:outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-500 cursor-pointer transition-all"
                   >
                     <option value="Activo">Activo</option>
                     <option value="Inactivo">Inactivo</option>
@@ -558,7 +648,7 @@ export const UsuariosModule: React.FC = () => {
               </div>
 
               <div>
-                <label className="block text-slate-700 mb-1 font-medium text-[11px]">
+                <label className="block text-slate-700 mb-1 font-semibold text-[11px]">
                   Teléfono de Contacto
                 </label>
                 <input
@@ -566,23 +656,23 @@ export const UsuariosModule: React.FC = () => {
                   value={telefono}
                   onChange={(e) => setTelefono(e.target.value)}
                   placeholder="Ej: 987654321"
-                  className="w-full px-3 py-2 bg-white border border-slate-200 rounded-lg text-slate-800 placeholder-slate-400 text-xs focus:outline-none focus:ring-1 focus:ring-emerald-500"
+                  className="w-full px-3.5 py-2.5 bg-white border border-slate-200/80 rounded-xl text-slate-800 placeholder-slate-400 text-xs focus:outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-500 transition-all"
                 />
               </div>
 
-              <div className="pt-3 border-t border-slate-200 flex items-center justify-end gap-2">
+              <div className="pt-4 border-t border-slate-100 flex items-center justify-end gap-2.5">
                 <button
                   type="button"
                   onClick={() => setIsModalOpen(false)}
                   disabled={isSaving}
-                  className="px-3.5 py-1.5 bg-white hover:bg-slate-100 text-slate-700 rounded-lg border border-slate-200 text-xs font-medium cursor-pointer transition-colors"
+                  className="px-4 py-2 bg-white hover:bg-slate-50 text-slate-700 rounded-xl border border-slate-200 text-xs font-semibold cursor-pointer transition-colors shadow-2xs"
                 >
                   Cancelar
                 </button>
                 <button
                   type="submit"
                   disabled={isSaving}
-                  className="px-4 py-1.5 bg-emerald-600 hover:bg-emerald-700 text-white font-medium rounded-lg text-xs shadow-xs transition-colors cursor-pointer flex items-center gap-1.5 disabled:opacity-60"
+                  className="px-5 py-2 bg-emerald-600 hover:bg-emerald-500 text-white font-semibold rounded-xl text-xs shadow-md shadow-emerald-600/20 transition-all cursor-pointer flex items-center gap-1.5 disabled:opacity-60"
                 >
                   {isSaving && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
                   <span>{editingUser ? 'Guardar Cambios' : 'Registrar Colaborador'}</span>

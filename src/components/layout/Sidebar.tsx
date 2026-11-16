@@ -26,7 +26,7 @@ interface SidebarProps {
 }
 
 export const Sidebar: React.FC<SidebarProps> = ({ activeModule, setActiveModule }) => {
-  const { cobranzas, lotes, metrics, usuarios, pagos } = useData();
+  const { cobranzas, lotes, usuarios, pagos } = useData();
   const { user, canAccessFinanzas, canAccessUsuarios } = useAuth();
   const { empresaConfig } = useCompany();
   const { isInstalled, installApp } = usePwaInstall();
@@ -282,52 +282,6 @@ export const Sidebar: React.FC<SidebarProps> = ({ activeModule, setActiveModule 
           )}
         </div>
       </div>
-
-      {/* Snapshot Card at bottom */}
-      {isCollapsed ? (
-        <div className="p-2 mb-3 flex flex-col items-center justify-center group relative">
-          <button
-            onClick={() => setActiveModule('cobranzas')}
-            className="w-11 h-11 rounded-xl bg-slate-50 hover:bg-emerald-50 border border-slate-200/80 flex items-center justify-center text-slate-600 transition-colors cursor-pointer relative"
-          >
-            <span className="w-2.5 h-2.5 rounded-full bg-emerald-500 animate-pulse" />
-          </button>
-
-          {/* Floating Snapshot Tooltip */}
-          <div className="absolute left-full ml-3 bottom-2 z-50 pointer-events-none opacity-0 group-hover:opacity-100 transition-opacity duration-150">
-            <div className="bg-slate-900 text-white text-xs p-3 rounded-xl shadow-xl whitespace-nowrap">
-              <span className="text-[10px] text-slate-400 uppercase tracking-wider block font-semibold">
-                Cartera por Cobrar
-              </span>
-              <p className="text-sm font-bold text-emerald-400 mt-0.5">
-                S/ {metrics.carteraCobrarActiva.toLocaleString('es-PE', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
-              </p>
-              <div className="mt-1.5 pt-1.5 border-t border-slate-800 flex items-center justify-between gap-3 text-[10px] text-slate-300">
-                <span>Lotes Vendidos:</span>
-                <span className="font-semibold text-white font-mono">
-                  {metrics.lotesVendidos} / {metrics.totalLotes}
-                </span>
-              </div>
-            </div>
-          </div>
-        </div>
-      ) : (
-        <div className="p-3 m-3 rounded-xl bg-slate-50 border border-slate-200/80">
-          <div className="flex items-center justify-between mb-1.5">
-            <span className="text-[11px] font-medium text-slate-500">Cartera por Cobrar</span>
-            <span className="w-2 h-2 rounded-full bg-emerald-500"></span>
-          </div>
-          <p className="text-base font-bold text-slate-900 tracking-tight">
-            S/ {metrics.carteraCobrarActiva.toLocaleString('es-PE', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
-          </p>
-          <div className="mt-2 pt-2 border-t border-slate-200/60 flex items-center justify-between text-[11px] text-slate-500">
-            <span>Lotes Vendidos</span>
-            <span className="font-semibold text-slate-800 font-mono">
-              {metrics.lotesVendidos} / {metrics.totalLotes}
-            </span>
-          </div>
-        </div>
-      )}
     </aside>
   );
 };

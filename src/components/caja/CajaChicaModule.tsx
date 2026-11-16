@@ -19,7 +19,7 @@ import {
   CalendarRange,
   Layers,
   FileText,
-  DollarSign,
+  Coins,
   Info,
   Search,
   Filter,
@@ -445,14 +445,48 @@ export const CajaChicaModule: React.FC = () => {
     const total = list.reduce((sum, p) => sum + Number(p.monto || 0), 0);
     const count = list.length;
 
-    // Methods
+    // Methods and counts
     const byMethod: Record<string, number> = {};
+    const methodCounts: Record<string, number> = {};
     list.forEach(p => {
-      const m = p.metodo_pago || 'OTROS';
+      const m = (p.metodo_pago || 'OTROS').toUpperCase().trim();
       byMethod[m] = (byMethod[m] || 0) + Number(p.monto || 0);
+      methodCounts[m] = (methodCounts[m] || 0) + 1;
     });
 
-    return { total, count, byMethod };
+    // Breakdown by payment concept: Cuotas Mensuales, Iniciales, Al Contado
+    let cuotasMensualesTotal = 0;
+    let cuotasMensualesCount = 0;
+    let inicialesTotal = 0;
+    let inicialesCount = 0;
+    let alContadoTotal = 0;
+    let alContadoCount = 0;
+
+    list.forEach(p => {
+      const tp = (p.tipo_pago || '').toUpperCase().trim();
+      const monto = Number(p.monto || 0);
+
+      if (tp === 'CUOTAS MENSUALES' || tp === 'CUOTA' || tp.includes('CUOTA')) {
+        cuotasMensualesTotal += monto;
+        cuotasMensualesCount += 1;
+      } else if (tp === 'INICIAL' || tp.includes('INICIAL')) {
+        inicialesTotal += monto;
+        inicialesCount += 1;
+      } else if (tp === 'AL CONTADO' || tp.includes('CONTADO')) {
+        alContadoTotal += monto;
+        alContadoCount += 1;
+      }
+    });
+
+    return { 
+      total, 
+      count, 
+      byMethod, 
+      methodCounts,
+      cuotasMensuales: { total: cuotasMensualesTotal, count: cuotasMensualesCount },
+      iniciales: { total: inicialesTotal, count: inicialesCount },
+      alContado: { total: alContadoTotal, count: alContadoCount }
+    };
   }, [pagos, filterMode, fechaDesde, fechaHasta, selectedMonth]);
 
   // 4. Egresos logic
@@ -1165,10 +1199,10 @@ export const CajaChicaModule: React.FC = () => {
                 <span className="text-xs font-medium text-slate-500">
                   Superávit / Balance Neto
                 </span>
-                <div className={`w-7 h-7 rounded-md flex items-center justify-center border ${
+                <div className={`w-7 h-7 rounded-md flex items-center justify-center border font-bold text-xs ${
                   balanceNeto.neto >= 0 ? 'bg-emerald-50 text-emerald-600 border-emerald-200' : 'bg-rose-50 text-rose-600 border-rose-200'
                 }`}>
-                  <DollarSign className="w-4 h-4" />
+                  <Coins className="w-4 h-4" />
                 </div>
               </div>
               <div className="mt-2.5">
@@ -1425,145 +1459,231 @@ export const CajaChicaModule: React.FC = () => {
       {/* ============================================================== */}
       {activeSubTab === 'ingresos' && (
         <div className="space-y-4">
-          {/* Ingresos KPI Cards */}
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-            {/* Recaudación Total */}
-            <div className="bg-white border border-slate-200 rounded-xl p-4 shadow-xs">
-              <div className="flex items-center justify-between">
-                <span className="text-xs font-medium text-slate-500">
-                  Recaudación ({activePeriodLabel})
-                </span>
-                <div className="w-7 h-7 rounded-md bg-emerald-50 text-emerald-600 border border-emerald-200 flex items-center justify-center">
-                  <DollarSign className="w-4 h-4" />
-                </div>
-              </div>
-              <div className="mt-2.5">
-                <span className="text-2xl font-bold text-emerald-700 tracking-tight">
-                  S/ {ingresosSummary.total.toLocaleString('es-PE', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
-                </span>
-                <p className="text-[11px] text-slate-500 mt-1">
-                  {ingresosSummary.count} transacciones registradas
-                </p>
-              </div>
+          {/* Ingresos KPI Cards - Fila 1: Por Concepto */}
+          <div>
+            <div className="text-[11px] font-bold text-slate-500 uppercase tracking-wider mb-2 flex items-center gap-1.5">
+              <span>Ingresos por Concepto</span>
+              <span className="text-slate-400 font-normal">({activePeriodLabel})</span>
             </div>
-
-            {/* Banco BCP */}
-            <div className="bg-white border border-slate-200 rounded-xl p-4 shadow-xs">
-              <div className="flex items-center justify-between">
-                <span className="text-xs font-medium text-slate-500">
-                  Abonos BCP
-                </span>
-                <div className="w-7 h-7 rounded-md bg-blue-50 text-blue-600 border border-blue-200 flex items-center justify-center">
-                  <Building className="w-4 h-4" />
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+              {/* Recaudación Total */}
+              <div className="bg-white rounded-2xl p-4.5 border border-slate-100 shadow-[0_10px_25px_-5px_rgba(0,0,0,0.04),0_8px_10px_-6px_rgba(0,0,0,0.01)] hover:shadow-lg hover:-translate-y-0.5 transition-all duration-300 flex items-center gap-4">
+                <div className="w-12 h-12 rounded-2xl bg-emerald-50 text-emerald-600 border border-emerald-100/60 flex items-center justify-center shrink-0" title="Moneda: Soles (S/)">
+                  <Coins className="w-6 h-6" />
+                </div>
+                <div className="min-w-0 flex-1">
+                  <span className="text-xs font-semibold text-slate-500 tracking-tight block">
+                    Recaudación Total
+                  </span>
+                  <p className="text-2xl font-extrabold text-emerald-700 tracking-tight mt-0.5">
+                    S/ {ingresosSummary.total.toLocaleString('es-PE', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                  </p>
+                  <p className="text-[11px] text-slate-400 mt-1 font-medium">
+                    {ingresosSummary.count} transacciones registradas
+                  </p>
                 </div>
               </div>
-              <div className="mt-2.5">
-                <span className="text-2xl font-bold text-blue-700 tracking-tight">
-                  S/ {(ingresosSummary.byMethod['BCP'] || 0).toLocaleString('es-PE', { minimumFractionDigits: 2 })}
-                </span>
-                <p className="text-[11px] text-slate-500 mt-1">
-                  Transferencias y ventanilla BCP
-                </p>
-              </div>
-            </div>
 
-            {/* Interbank & Banbif */}
-            <div className="bg-white border border-slate-200 rounded-xl p-4 shadow-xs">
-              <div className="flex items-center justify-between">
-                <span className="text-xs font-medium text-slate-500">
-                  Interbank &amp; Banbif
-                </span>
-                <div className="w-7 h-7 rounded-md bg-cyan-50 text-cyan-600 border border-cyan-200 flex items-center justify-center">
-                  <Building className="w-4 h-4" />
+              {/* Cuotas Mensuales */}
+              <div className="bg-white rounded-2xl p-4.5 border border-slate-100 shadow-[0_10px_25px_-5px_rgba(0,0,0,0.04),0_8px_10px_-6px_rgba(0,0,0,0.01)] hover:shadow-lg hover:-translate-y-0.5 transition-all duration-300 flex items-center gap-4">
+                <div className="w-12 h-12 rounded-2xl bg-blue-50 text-blue-600 border border-blue-100/60 flex items-center justify-center shrink-0">
+                  <Receipt className="w-6 h-6" />
+                </div>
+                <div className="min-w-0 flex-1">
+                  <span className="text-xs font-semibold text-slate-500 tracking-tight block">
+                    Cuotas Mensuales
+                  </span>
+                  <p className="text-2xl font-extrabold text-blue-700 tracking-tight mt-0.5">
+                    S/ {ingresosSummary.cuotasMensuales.total.toLocaleString('es-PE', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                  </p>
+                  <p className="text-[11px] text-slate-400 mt-1 font-medium">
+                    {ingresosSummary.cuotasMensuales.count} cuotas mensuales cobradas
+                  </p>
                 </div>
               </div>
-              <div className="mt-2.5">
-                <span className="text-2xl font-bold text-slate-900 tracking-tight">
-                  S/ {((ingresosSummary.byMethod['INTERBANK'] || 0) + (ingresosSummary.byMethod['BANBIF'] || 0)).toLocaleString('es-PE', { minimumFractionDigits: 2 })}
-                </span>
-                <p className="text-[11px] text-slate-500 mt-1">
-                  Cuentas recaudadoras alternas
-                </p>
-              </div>
-            </div>
 
-            {/* Yape & Efectivo */}
-            <div className="bg-white border border-slate-200 rounded-xl p-4 shadow-xs">
-              <div className="flex items-center justify-between">
-                <span className="text-xs font-medium text-slate-500">
-                  Yape &amp; Efectivo
-                </span>
-                <div className="w-7 h-7 rounded-md bg-purple-50 text-purple-600 border border-purple-200 flex items-center justify-center">
-                  <Smartphone className="w-4 h-4" />
+              {/* Iniciales */}
+              <div className="bg-white rounded-2xl p-4.5 border border-slate-100 shadow-[0_10px_25px_-5px_rgba(0,0,0,0.04),0_8px_10px_-6px_rgba(0,0,0,0.01)] hover:shadow-lg hover:-translate-y-0.5 transition-all duration-300 flex items-center gap-4">
+                <div className="w-12 h-12 rounded-2xl bg-amber-50 text-amber-600 border border-amber-100/60 flex items-center justify-center shrink-0">
+                  <Wallet className="w-6 h-6" />
+                </div>
+                <div className="min-w-0 flex-1">
+                  <span className="text-xs font-semibold text-slate-500 tracking-tight block">
+                    Iniciales
+                  </span>
+                  <p className="text-2xl font-extrabold text-amber-700 tracking-tight mt-0.5">
+                    S/ {ingresosSummary.iniciales.total.toLocaleString('es-PE', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                  </p>
+                  <p className="text-[11px] text-slate-400 mt-1 font-medium">
+                    {ingresosSummary.iniciales.count} cuotas iniciales recaudadas
+                  </p>
                 </div>
               </div>
-              <div className="mt-2.5">
-                <span className="text-2xl font-bold text-purple-700 tracking-tight">
-                  S/ {((ingresosSummary.byMethod['YAPE'] || 0) + (ingresosSummary.byMethod['EFECTIVO'] || 0)).toLocaleString('es-PE', { minimumFractionDigits: 2 })}
-                </span>
-                <p className="text-[11px] text-slate-500 mt-1">
-                  Billetera digital y caja presencial
-                </p>
+
+              {/* Al Contado */}
+              <div className="bg-white rounded-2xl p-4.5 border border-slate-100 shadow-[0_10px_25px_-5px_rgba(0,0,0,0.04),0_8px_10px_-6px_rgba(0,0,0,0.01)] hover:shadow-lg hover:-translate-y-0.5 transition-all duration-300 flex items-center gap-4">
+                <div className="w-12 h-12 rounded-2xl bg-teal-50 text-teal-600 border border-teal-100/60 flex items-center justify-center shrink-0">
+                  <CheckCircle2 className="w-6 h-6" />
+                </div>
+                <div className="min-w-0 flex-1">
+                  <span className="text-xs font-semibold text-slate-500 tracking-tight block">
+                    Al Contado
+                  </span>
+                  <p className="text-2xl font-extrabold text-teal-700 tracking-tight mt-0.5">
+                    S/ {ingresosSummary.alContado.total.toLocaleString('es-PE', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                  </p>
+                  <p className="text-[11px] text-slate-400 mt-1 font-medium">
+                    {ingresosSummary.alContado.count} compras directas al contado
+                  </p>
+                </div>
               </div>
             </div>
           </div>
 
-          {/* Month & Range Badges Quick Bar */}
-          <div className="bg-white border border-slate-200 rounded-xl p-3 shadow-xs flex items-center gap-1.5 overflow-x-auto pb-1 scrollbar-thin">
-            {filterMode === 'range' && (fechaDesde || fechaHasta) && (
-              <div className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold bg-emerald-600 text-white shadow-xs shrink-0">
-                <CalendarRange className="w-3.5 h-3.5" />
-                <span>Rango: {activePeriodLabel}</span>
+          {/* Ingresos KPI Cards - Fila 2: Por Cuentas y Bancos Independientes */}
+          <div>
+            <div className="text-[11px] font-bold text-slate-500 uppercase tracking-wider mb-2 flex items-center gap-1.5">
+              <span>Ingresos por Entidad Bancaria / Medio</span>
+            </div>
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+              {/* Banco BCP */}
+              <div className="bg-white rounded-2xl p-4.5 border border-slate-100 shadow-[0_10px_25px_-5px_rgba(0,0,0,0.04),0_8px_10px_-6px_rgba(0,0,0,0.01)] hover:shadow-lg hover:-translate-y-0.5 transition-all duration-300 flex items-center gap-4">
+                <div className="w-12 h-12 rounded-2xl bg-blue-50 text-blue-600 border border-blue-100/60 flex items-center justify-center shrink-0">
+                  <Building className="w-6 h-6" />
+                </div>
+                <div className="min-w-0 flex-1">
+                  <span className="text-xs font-semibold text-slate-500 tracking-tight block">
+                    Abonos BCP
+                  </span>
+                  <p className="text-2xl font-extrabold text-slate-900 tracking-tight mt-0.5">
+                    S/ {(ingresosSummary.byMethod['BCP'] || 0).toLocaleString('es-PE', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                  </p>
+                  <p className="text-[11px] text-slate-400 mt-1 font-medium">
+                    {ingresosSummary.methodCounts['BCP'] || 0} abonos registrados
+                  </p>
+                </div>
+              </div>
+
+              {/* Interbank Independiente */}
+              <div className="bg-white rounded-2xl p-4.5 border border-slate-100 shadow-[0_10px_25px_-5px_rgba(0,0,0,0.04),0_8px_10px_-6px_rgba(0,0,0,0.01)] hover:shadow-lg hover:-translate-y-0.5 transition-all duration-300 flex items-center gap-4">
+                <div className="w-12 h-12 rounded-2xl bg-emerald-50 text-emerald-600 border border-emerald-100/60 flex items-center justify-center shrink-0">
+                  <Building className="w-6 h-6" />
+                </div>
+                <div className="min-w-0 flex-1">
+                  <span className="text-xs font-semibold text-slate-500 tracking-tight block">
+                    Abonos Interbank
+                  </span>
+                  <p className="text-2xl font-extrabold text-emerald-700 tracking-tight mt-0.5">
+                    S/ {(ingresosSummary.byMethod['INTERBANK'] || 0).toLocaleString('es-PE', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                  </p>
+                  <p className="text-[11px] text-slate-400 mt-1 font-medium">
+                    {ingresosSummary.methodCounts['INTERBANK'] || 0} abonos registrados
+                  </p>
+                </div>
+              </div>
+
+              {/* BanBif Independiente */}
+              <div className="bg-white rounded-2xl p-4.5 border border-slate-100 shadow-[0_10px_25px_-5px_rgba(0,0,0,0.04),0_8px_10px_-6px_rgba(0,0,0,0.01)] hover:shadow-lg hover:-translate-y-0.5 transition-all duration-300 flex items-center gap-4">
+                <div className="w-12 h-12 rounded-2xl bg-cyan-50 text-cyan-600 border border-cyan-100/60 flex items-center justify-center shrink-0">
+                  <Building className="w-6 h-6" />
+                </div>
+                <div className="min-w-0 flex-1">
+                  <span className="text-xs font-semibold text-slate-500 tracking-tight block">
+                    Abonos BanBif
+                  </span>
+                  <p className="text-2xl font-extrabold text-cyan-700 tracking-tight mt-0.5">
+                    S/ {(ingresosSummary.byMethod['BANBIF'] || 0).toLocaleString('es-PE', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                  </p>
+                  <p className="text-[11px] text-slate-400 mt-1 font-medium">
+                    {ingresosSummary.methodCounts['BANBIF'] || 0} abonos registrados
+                  </p>
+                </div>
+              </div>
+
+              {/* Yape & Efectivo */}
+              <div className="bg-white rounded-2xl p-4.5 border border-slate-100 shadow-[0_10px_25px_-5px_rgba(0,0,0,0.04),0_8px_10px_-6px_rgba(0,0,0,0.01)] hover:shadow-lg hover:-translate-y-0.5 transition-all duration-300 flex items-center gap-4">
+                <div className="w-12 h-12 rounded-2xl bg-purple-50 text-purple-600 border border-purple-100/60 flex items-center justify-center shrink-0">
+                  <Smartphone className="w-6 h-6" />
+                </div>
+                <div className="min-w-0 flex-1">
+                  <span className="text-xs font-semibold text-slate-500 tracking-tight block">
+                    Yape &amp; Efectivo
+                  </span>
+                  <p className="text-2xl font-extrabold text-purple-700 tracking-tight mt-0.5">
+                    S/ {((ingresosSummary.byMethod['YAPE'] || 0) + (ingresosSummary.byMethod['EFECTIVO'] || 0)).toLocaleString('es-PE', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                  </p>
+                  <p className="text-[11px] text-slate-400 mt-1 font-medium">
+                    {(ingresosSummary.methodCounts['YAPE'] || 0) + (ingresosSummary.methodCounts['EFECTIVO'] || 0)} pagos registrados
+                  </p>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          {/* Month & Range Selection Controls (Dropdown Select) */}
+          <div className="bg-white border border-slate-200 rounded-xl p-3.5 shadow-xs flex flex-wrap items-center justify-between gap-3">
+            <div className="flex flex-wrap items-center gap-3">
+              <label htmlFor="select-mes-ingresos" className="text-xs font-semibold text-slate-700 flex items-center gap-1.5">
+                <Calendar className="w-3.5 h-3.5 text-emerald-600" />
+                <span>Seleccionar Mes:</span>
+              </label>
+
+              <div className="relative">
+                <select
+                  id="select-mes-ingresos"
+                  value={filterMode === 'range' && (fechaDesde || fechaHasta) ? 'CUSTOM_RANGE' : selectedMonth}
+                  onChange={(e) => {
+                    const val = e.target.value;
+                    if (val === 'CUSTOM_RANGE') return;
+                    setFilterMode('month');
+                    setSelectedMonth(val);
+                    setIngresosPage(1);
+                  }}
+                  className="appearance-none bg-slate-50 border border-slate-200 hover:border-emerald-400 focus:border-emerald-500 focus:ring-1 focus:ring-emerald-500 text-slate-800 text-xs font-medium rounded-lg px-3 py-2 pr-8 shadow-xs cursor-pointer transition-colors"
+                >
+                  {filterMode === 'range' && (fechaDesde || fechaHasta) && (
+                    <option value="CUSTOM_RANGE">Rango personalizado: {activePeriodLabel}</option>
+                  )}
+                  <option value="ALL">Todos los Meses ({pagos.length} pagos registrados)</option>
+                  {availableMonths.map(m => (
+                    <option key={m.value} value={m.value}>
+                      {m.label} ({m.pagosCount} {m.pagosCount === 1 ? 'pago' : 'pagos'})
+                    </option>
+                  ))}
+                </select>
+                <ChevronDown className="w-3.5 h-3.5 text-slate-400 absolute right-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+              </div>
+
+              {/* Status Badges */}
+              {selectedMonth !== 'ALL' && filterMode === 'month' && (
+                <button
+                  type="button"
+                  onClick={() => { setSelectedMonth('ALL'); setIngresosPage(1); }}
+                  className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md text-[11px] font-medium bg-emerald-50 text-emerald-700 border border-emerald-200 hover:bg-emerald-100 transition-colors cursor-pointer"
+                  title="Restablecer a todos los meses"
+                >
+                  <span>Mes: {formatMonthLabel(selectedMonth)}</span>
+                  <X className="w-3 h-3 text-emerald-600" />
+                </button>
+              )}
+
+              {filterMode === 'range' && (fechaDesde || fechaHasta) && (
                 <button
                   type="button"
                   onClick={() => { setFechaDesde(''); setFechaHasta(''); setIngresosPage(1); }}
-                  className="ml-1 hover:text-emerald-200 cursor-pointer"
-                  title="Quitar filtro de rango de fechas"
+                  className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md text-[11px] font-medium bg-emerald-600 text-white shadow-xs hover:bg-emerald-700 transition-colors cursor-pointer"
+                  title="Limpiar rango de fechas"
                 >
-                  <X className="w-3 h-3" />
+                  <CalendarRange className="w-3 h-3" />
+                  <span>Rango activo: {activePeriodLabel}</span>
+                  <X className="w-3 h-3 ml-0.5" />
                 </button>
-              </div>
-            )}
-            <button
-              onClick={() => {
-                if (filterMode === 'range') {
-                  setFechaDesde('');
-                  setFechaHasta('');
-                } else {
-                  setSelectedMonth('ALL');
-                }
-                setIngresosPage(1);
-              }}
-              className={`px-3 py-1.5 rounded-lg text-xs font-medium transition-all shrink-0 cursor-pointer ${
-                (filterMode === 'month' && selectedMonth === 'ALL') || (filterMode === 'range' && !fechaDesde && !fechaHasta)
-                  ? 'bg-emerald-600 text-white font-semibold shadow-xs'
-                  : 'bg-slate-100 hover:bg-slate-200 text-slate-700'
-              }`}
-            >
-              Todos los Meses ({pagos.length})
-            </button>
-            {availableMonths.map(m => (
-              <button
-                key={m.value}
-                onClick={() => {
-                  setFilterMode('month');
-                  setSelectedMonth(m.value);
-                  setIngresosPage(1);
-                }}
-                className={`px-3 py-1.5 rounded-lg text-xs font-medium transition-all shrink-0 cursor-pointer flex items-center gap-1.5 ${
-                  filterMode === 'month' && selectedMonth === m.value
-                    ? 'bg-emerald-600 text-white font-semibold shadow-xs'
-                    : 'bg-slate-50 hover:bg-slate-100 text-slate-700 border border-slate-200'
-                }`}
-              >
-                <span>{m.label}</span>
-                <span className={`text-[10px] px-1.5 py-0.2 rounded-full font-mono ${
-                  filterMode === 'month' && selectedMonth === m.value ? 'bg-emerald-700 text-white' : 'bg-emerald-50 text-emerald-700 font-semibold'
-                }`}>
-                  {m.pagosCount}
-                </span>
-              </button>
-            ))}
+              )}
+            </div>
+
+            <div className="text-xs text-slate-500">
+              Mostrando <span className="font-semibold text-slate-800 font-mono">{filteredPagos.length}</span> de <span className="font-semibold text-slate-800 font-mono">{pagos.length}</span> pagos
+            </div>
           </div>
 
           {/* Table Controls (Search & Method Filter) */}

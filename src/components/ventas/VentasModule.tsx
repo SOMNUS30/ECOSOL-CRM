@@ -23,7 +23,11 @@ import {
   CheckCircle2,
   Filter,
   RotateCcw,
-  UserX
+  UserX,
+  UserCheck,
+  MapPin,
+  Clock,
+  X
 } from 'lucide-react';
 import { DesistirClienteModal } from '../cobranzas/DesistirClienteModal';
 import { ReactivarClienteModal } from '../cobranzas/ReactivarClienteModal';
@@ -70,6 +74,7 @@ export const VentasModule: React.FC = () => {
   const { 
     contratos: globalContratos,
     clientes,
+    lotes = [],
     loadingContratos,
     contratosError,
     refreshContratos,
@@ -88,7 +93,20 @@ export const VentasModule: React.FC = () => {
   const loading = (loadingContratos && globalContratos.length === 0) || isRefreshing;
   const error = contratosError || localError;
 
-  // Sincronizar reactivamente los contratos asegurando que el cliente esté 100% resuelto
+  // Extraer año de un contrato
+  const extractAnio = (mesContrato?: string, primerPago?: string): string => {
+    if (mesContrato) {
+      const match = mesContrato.match(/\b(20\d\d)\b/);
+      if (match) return match[1];
+    }
+    if (primerPago) {
+      const match = primerPago.match(/^(20\d\d)/);
+      if (match) return match[1];
+    }
+    return '2024';
+  };
+
+  // Sincronizar reactivamente los contratos asegurando que cliente y lote estén 100% resueltos
   const contratos = useMemo(() => {
     const clientMap = new Map<string, any>();
     (clientes || []).forEach(c => {
@@ -97,36 +115,44 @@ export const VentasModule: React.FC = () => {
       if (c.nombres_apellidos) clientMap.set(c.nombres_apellidos.trim().toLowerCase(), c);
     });
 
+    const loteMap = new Map<string, any>();
+    (lotes || []).forEach(l => {
+      if (l.id) loteMap.set(String(l.id), l);
+    });
+
     return globalContratos.map(ctr => {
       const directCliente = ctr.cliente || (ctr as any).clientes;
-      if (directCliente && directCliente.nombres_apellidos) {
-        return {
-          ...ctr,
-          cliente: directCliente,
-          clientes: directCliente
-        };
+      let mergedCliente = directCliente;
+      if (!directCliente?.nombres_apellidos) {
+        const cId = ctr.cliente_id || directCliente?.id;
+        const cDni = directCliente?.dni;
+        const cName = directCliente?.nombres_apellidos?.trim().toLowerCase();
+        const matched = (cId && clientMap.get(String(cId))) ||
+                        (cDni && clientMap.get(String(cDni))) ||
+                        (cName && clientMap.get(cName));
+        if (matched) {
+          mergedCliente = { ...matched, ...(directCliente || {}) };
+        }
       }
 
-      const cId = ctr.cliente_id || directCliente?.id;
-      const cDni = directCliente?.dni;
-      const cName = directCliente?.nombres_apellidos?.trim().toLowerCase();
-
-      const matched = (cId && clientMap.get(String(cId))) ||
-                      (cDni && clientMap.get(String(cDni))) ||
-                      (cName && clientMap.get(cName));
-
-      if (matched) {
-        const merged = { ...matched, ...(directCliente || {}) };
-        return {
-          ...ctr,
-          cliente: merged,
-          clientes: merged
-        };
+      const directLote = ctr.lote || (ctr as any).lotes;
+      let mergedLote = directLote;
+      if ((!directLote || !directLote.area_m2) && ctr.lote_id) {
+        const foundL = loteMap.get(String(ctr.lote_id));
+        if (foundL) {
+          mergedLote = { ...foundL, ...(directLote || {}) };
+        }
       }
 
-      return ctr;
+      return {
+        ...ctr,
+        cliente: mergedCliente,
+        clientes: mergedCliente,
+        lote: mergedLote,
+        lotes: mergedLote
+      };
     });
-  }, [globalContratos, clientes]);
+  }, [globalContratos, clientes, lotes]);
 
   // Main View Switcher: 'reporte' (Monthly Breakdown & Charts) vs 'explorador' (General Table)
   const [moduleView, setModuleView] = useState<ModuleView>('reporte');
@@ -139,6 +165,13 @@ export const VentasModule: React.FC = () => {
   const [searchTerm, setSearchTerm] = useState('');
   const [currentPage, setCurrentPage] = useState(1);
   const [pageSize, setPageSize] = useState(15);
+
+  // Buscadores independientes (Asesor, Manzana, Periodo/Mes, Año, Metraje)
+  const [searchAsesor, setSearchAsesor] = useState('');
+  const [searchManzana, setSearchManzana] = useState('');
+  const [searchMes, setSearchMes] = useState('');
+  const [searchAnio, setSearchAnio] = useState('');
+  const [searchMetraje, setSearchMetraje] = useState('');
 
   // Filters for Reporte Mensual table view
   const [reporteSearch, setReporteSearch] = useState('');
@@ -301,26 +334,69 @@ export const VentasModule: React.FC = () => {
         if (c.estado !== 'DESISTIDO') return false;
       }
 
+      const clientName = (c.cliente?.nombres_apellidos || (c as any).clientes?.nombres_apellidos || '').toLowerCase();
+      const clientDni = (c.cliente?.dni || (c as any).clientes?.dni || '').toLowerCase();
+      const asesorName = (c.asesor || '').toLowerCase();
+      const loteObj = c.lote || (c as any).lotes;
+      const mzName = (loteObj?.manzana || '').toLowerCase().trim();
+      const areaM2 = String(loteObj?.area_m2 || '');
+      const mesStr = (c.mes_contrato || '').toLowerCase();
+      const anioStr = extractAnio(c.mes_contrato, c.fecha_primer_pago);
+
+      // Buscador General del Reporte
       if (reporteSearch.trim()) {
         const q = reporteSearch.toLowerCase();
-        const clientName = (c.cliente?.nombres_apellidos || (c as any).clientes?.nombres_apellidos || '').toLowerCase();
-        const clientDni = (c.cliente?.dni || (c as any).clientes?.dni || '').toLowerCase();
-        const asesorName = (c.asesor || '').toLowerCase();
-        const loteObj = c.lote || (c as any).lotes;
         const loteStr = loteObj ? `${loteObj.manzana}-${loteObj.numero_lote}`.toLowerCase() : '';
-
         const matchCode = (c.codigo_contrato || '').toLowerCase().includes(q);
         const matchClient = clientName.includes(q);
         const matchDni = clientDni.includes(q);
         const matchAsesor = asesorName.includes(q);
         const matchLote = loteStr.includes(q);
-
         if (!matchCode && !matchClient && !matchDni && !matchAsesor && !matchLote) return false;
+      }
+
+      // Buscador Independiente Asesor
+      if (searchAsesor.trim()) {
+        const q = searchAsesor.toLowerCase().trim();
+        if (!asesorName.includes(q)) return false;
+      }
+
+      // Buscador Independiente Manzana
+      if (searchManzana.trim()) {
+        const q = searchManzana.toLowerCase().replace(/^(mz|manzana)\.?\s*/i, '').trim();
+        if (q && !mzName.includes(q)) return false;
+      }
+
+      // Buscador Independiente Periodo o Mes
+      if (searchMes.trim()) {
+        const q = searchMes.toLowerCase().trim();
+        if (!mesStr.includes(q)) return false;
+      }
+
+      // Buscador Independiente Año
+      if (searchAnio.trim()) {
+        const q = searchAnio.trim();
+        if (!anioStr.includes(q)) return false;
+      }
+
+      // Buscador Independiente Metraje
+      if (searchMetraje.trim()) {
+        const q = searchMetraje.toLowerCase().replace(/m2|m²|\s/g, '').trim();
+        if (q && !areaM2.includes(q)) return false;
       }
 
       return true;
     });
-  }, [monthScopedContratos, reporteTab, reporteSearch]);
+  }, [
+    monthScopedContratos, 
+    reporteTab, 
+    reporteSearch, 
+    searchAsesor, 
+    searchManzana, 
+    searchMes, 
+    searchAnio, 
+    searchMetraje
+  ]);
 
   const reporteTotalPages = Math.ceil(filteredReporteContratos.length / 10) || 1;
   const paginatedReporteContratos = useMemo(() => {
@@ -348,26 +424,68 @@ export const VentasModule: React.FC = () => {
         if (c.estado !== 'DESISTIDO') return false;
       }
 
+      const clientName = (c.cliente?.nombres_apellidos || (c as any).clientes?.nombres_apellidos || '').toLowerCase();
+      const clientDni = (c.cliente?.dni || (c as any).clientes?.dni || '').toLowerCase();
+      const asesorName = (c.asesor || '').toLowerCase();
+      const loteObj = c.lote || (c as any).lotes;
+      const mzName = (loteObj?.manzana || '').toLowerCase().trim();
+      const areaM2 = String(loteObj?.area_m2 || '');
+      const mesStr = (c.mes_contrato || '').toLowerCase();
+      const anioStr = extractAnio(c.mes_contrato, c.fecha_primer_pago);
+
+      // Buscador General (DNI, Titular o Contrato)
       if (searchTerm.trim()) {
         const q = searchTerm.toLowerCase();
-        const clientName = (c.cliente?.nombres_apellidos || (c as any).clientes?.nombres_apellidos || '').toLowerCase();
-        const clientDni = (c.cliente?.dni || (c as any).clientes?.dni || '').toLowerCase();
-        const asesorName = (c.asesor || '').toLowerCase();
-        const loteObj = c.lote || (c as any).lotes;
         const loteStr = loteObj ? `${loteObj.manzana}-${loteObj.numero_lote}`.toLowerCase() : '';
-
         const matchCode = (c.codigo_contrato || '').toLowerCase().includes(q);
         const matchClient = clientName.includes(q);
         const matchDni = clientDni.includes(q);
-        const matchAsesor = asesorName.includes(q);
         const matchLote = loteStr.includes(q);
+        if (!matchCode && !matchClient && !matchDni && !matchLote) return false;
+      }
 
-        if (!matchCode && !matchClient && !matchDni && !matchAsesor && !matchLote) return false;
+      // Buscador Independiente Asesor
+      if (searchAsesor.trim()) {
+        const q = searchAsesor.toLowerCase().trim();
+        if (!asesorName.includes(q)) return false;
+      }
+
+      // Buscador Independiente Manzana
+      if (searchManzana.trim()) {
+        const q = searchManzana.toLowerCase().replace(/^(mz|manzana)\.?\s*/i, '').trim();
+        if (q && !mzName.includes(q)) return false;
+      }
+
+      // Buscador Independiente Periodo o Mes
+      if (searchMes.trim()) {
+        const q = searchMes.toLowerCase().trim();
+        if (!mesStr.includes(q)) return false;
+      }
+
+      // Buscador Independiente Año
+      if (searchAnio.trim()) {
+        const q = searchAnio.trim();
+        if (!anioStr.includes(q)) return false;
+      }
+
+      // Buscador Independiente Metraje
+      if (searchMetraje.trim()) {
+        const q = searchMetraje.toLowerCase().replace(/m2|m²|\s/g, '').trim();
+        if (q && !areaM2.includes(q)) return false;
       }
 
       return true;
     });
-  }, [contratos, activeTab, searchTerm]);
+  }, [
+    contratos, 
+    activeTab, 
+    searchTerm, 
+    searchAsesor, 
+    searchManzana, 
+    searchMes, 
+    searchAnio, 
+    searchMetraje
+  ]);
 
   const totalPages = Math.ceil(filteredContratos.length / pageSize) || 1;
   const paginatedContratos = useMemo(() => {
@@ -874,7 +992,7 @@ export const VentasModule: React.FC = () => {
                 </div>
 
                 {/* Search */}
-                <div className="relative w-full sm:w-60">
+                <div className="relative w-full sm:w-64">
                   <Search className="w-3.5 h-3.5 text-slate-400 absolute left-2.5 top-2.5" />
                   <input
                     type="text"
@@ -884,10 +1002,231 @@ export const VentasModule: React.FC = () => {
                       setReportePage(1);
                     }}
                     placeholder="Buscar contrato, titular, DNI..."
-                    className="w-full pl-8 pr-3 py-1.5 bg-white border border-slate-200 rounded-lg text-slate-800 placeholder-slate-400 text-xs focus:outline-none focus:ring-1 focus:ring-emerald-500"
+                    className="w-full pl-8 pr-7 py-1.5 bg-white border border-slate-200 rounded-lg text-slate-800 placeholder-slate-400 text-xs focus:outline-none focus:ring-1 focus:ring-emerald-500"
                   />
+                  {reporteSearch && (
+                    <button
+                      type="button"
+                      onClick={() => { setReporteSearch(''); setReportePage(1); }}
+                      className="absolute right-2 top-2 text-slate-400 hover:text-slate-600 cursor-pointer"
+                      title="Limpiar búsqueda"
+                    >
+                      <X className="w-3.5 h-3.5" />
+                    </button>
+                  )}
                 </div>
               </div>
+            </div>
+
+            {/* Buscadores Específicos para Reporte */}
+            <div className="px-4 py-2.5 bg-slate-50/70 border-b border-slate-200">
+              <div className="flex items-center gap-1.5 mb-2">
+                <Filter className="w-3.5 h-3.5 text-emerald-600" />
+                <span className="text-[11px] font-bold text-slate-700 uppercase tracking-wider">
+                  Buscadores Específicos
+                </span>
+              </div>
+              <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-5 gap-2">
+                {/* 1. Asesor */}
+                <div className="relative">
+                  <UserCheck className="w-3.5 h-3.5 text-slate-400 absolute left-2.5 top-2" />
+                  <input
+                    type="text"
+                    value={searchAsesor}
+                    onChange={(e) => { setSearchAsesor(e.target.value); setReportePage(1); }}
+                    placeholder="Buscar Asesor..."
+                    className={`w-full pl-8 pr-7 py-1.5 bg-white border rounded-lg text-slate-800 placeholder-slate-400 text-xs focus:outline-none focus:ring-1 focus:ring-emerald-500 transition-colors ${
+                      searchAsesor ? 'border-emerald-400 bg-emerald-50/40 font-medium' : 'border-slate-200'
+                    }`}
+                  />
+                  {searchAsesor && (
+                    <button
+                      type="button"
+                      onClick={() => { setSearchAsesor(''); setReportePage(1); }}
+                      className="absolute right-2 top-2 text-slate-400 hover:text-slate-600 cursor-pointer"
+                      title="Limpiar asesor"
+                    >
+                      <X className="w-3 h-3" />
+                    </button>
+                  )}
+                </div>
+
+                {/* 2. Manzana */}
+                <div className="relative">
+                  <MapPin className="w-3.5 h-3.5 text-slate-400 absolute left-2.5 top-2" />
+                  <input
+                    type="text"
+                    value={searchManzana}
+                    onChange={(e) => { setSearchManzana(e.target.value); setReportePage(1); }}
+                    placeholder="Buscar Manzana (ej. A, B)..."
+                    className={`w-full pl-8 pr-7 py-1.5 bg-white border rounded-lg text-slate-800 placeholder-slate-400 text-xs focus:outline-none focus:ring-1 focus:ring-emerald-500 transition-colors ${
+                      searchManzana ? 'border-emerald-400 bg-emerald-50/40 font-medium' : 'border-slate-200'
+                    }`}
+                  />
+                  {searchManzana && (
+                    <button
+                      type="button"
+                      onClick={() => { setSearchManzana(''); setReportePage(1); }}
+                      className="absolute right-2 top-2 text-slate-400 hover:text-slate-600 cursor-pointer"
+                      title="Limpiar manzana"
+                    >
+                      <X className="w-3 h-3" />
+                    </button>
+                  )}
+                </div>
+
+                {/* 3. Periodo o Mes */}
+                <div className="relative">
+                  <Calendar className="w-3.5 h-3.5 text-slate-400 absolute left-2.5 top-2" />
+                  <input
+                    type="text"
+                    value={searchMes}
+                    onChange={(e) => { setSearchMes(e.target.value); setReportePage(1); }}
+                    placeholder="Mes (ej. Octubre, Noviembre)..."
+                    className={`w-full pl-8 pr-7 py-1.5 bg-white border rounded-lg text-slate-800 placeholder-slate-400 text-xs focus:outline-none focus:ring-1 focus:ring-emerald-500 transition-colors ${
+                      searchMes ? 'border-emerald-400 bg-emerald-50/40 font-medium' : 'border-slate-200'
+                    }`}
+                  />
+                  {searchMes && (
+                    <button
+                      type="button"
+                      onClick={() => { setSearchMes(''); setReportePage(1); }}
+                      className="absolute right-2 top-2 text-slate-400 hover:text-slate-600 cursor-pointer"
+                      title="Limpiar mes"
+                    >
+                      <X className="w-3 h-3" />
+                    </button>
+                  )}
+                </div>
+
+                {/* 4. Año */}
+                <div className="relative">
+                  <Clock className="w-3.5 h-3.5 text-slate-400 absolute left-2.5 top-2" />
+                  <input
+                    type="text"
+                    value={searchAnio}
+                    onChange={(e) => { setSearchAnio(e.target.value); setReportePage(1); }}
+                    placeholder="Año (ej. 2024, 2025, 2026)..."
+                    className={`w-full pl-8 pr-7 py-1.5 bg-white border rounded-lg text-slate-800 placeholder-slate-400 text-xs focus:outline-none focus:ring-1 focus:ring-emerald-500 transition-colors ${
+                      searchAnio ? 'border-emerald-400 bg-emerald-50/40 font-medium' : 'border-slate-200'
+                    }`}
+                  />
+                  {searchAnio && (
+                    <button
+                      type="button"
+                      onClick={() => { setSearchAnio(''); setReportePage(1); }}
+                      className="absolute right-2 top-2 text-slate-400 hover:text-slate-600 cursor-pointer"
+                      title="Limpiar año"
+                    >
+                      <X className="w-3 h-3" />
+                    </button>
+                  )}
+                </div>
+
+                {/* 5. Metraje */}
+                <div className="relative">
+                  <Layers className="w-3.5 h-3.5 text-slate-400 absolute left-2.5 top-2" />
+                  <input
+                    type="text"
+                    value={searchMetraje}
+                    onChange={(e) => { setSearchMetraje(e.target.value); setReportePage(1); }}
+                    placeholder="Metraje m² (ej. 120, 90)..."
+                    className={`w-full pl-8 pr-7 py-1.5 bg-white border rounded-lg text-slate-800 placeholder-slate-400 text-xs focus:outline-none focus:ring-1 focus:ring-emerald-500 transition-colors ${
+                      searchMetraje ? 'border-emerald-400 bg-emerald-50/40 font-medium' : 'border-slate-200'
+                    }`}
+                  />
+                  {searchMetraje && (
+                    <button
+                      type="button"
+                      onClick={() => { setSearchMetraje(''); setReportePage(1); }}
+                      className="absolute right-2 top-2 text-slate-400 hover:text-slate-600 cursor-pointer"
+                      title="Limpiar metraje"
+                    >
+                      <X className="w-3 h-3" />
+                    </button>
+                  )}
+                </div>
+              </div>
+
+              {/* Active filters pill bar for Reporte */}
+              {(reporteSearch || searchAsesor || searchManzana || searchMes || searchAnio || searchMetraje) && (
+                <div className="flex flex-wrap items-center justify-between gap-2 mt-2 pt-2 border-t border-slate-200/60 text-xs">
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    <span className="text-[11px] font-semibold text-slate-600">Filtros activos:</span>
+
+                    {searchAsesor && (
+                      <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[10px] font-medium bg-white text-slate-800 border border-slate-200 shadow-2xs">
+                        <span>Asesor: "{searchAsesor}"</span>
+                        <button type="button" onClick={() => setSearchAsesor('')} className="p-0.5 hover:text-slate-950 cursor-pointer">
+                          <X className="w-3 h-3" />
+                        </button>
+                      </span>
+                    )}
+
+                    {searchManzana && (
+                      <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[10px] font-medium bg-white text-slate-800 border border-slate-200 shadow-2xs">
+                        <span>Mz: "{searchManzana}"</span>
+                        <button type="button" onClick={() => setSearchManzana('')} className="p-0.5 hover:text-slate-950 cursor-pointer">
+                          <X className="w-3 h-3" />
+                        </button>
+                      </span>
+                    )}
+
+                    {searchMes && (
+                      <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[10px] font-medium bg-white text-slate-800 border border-slate-200 shadow-2xs">
+                        <span>Mes: "{searchMes}"</span>
+                        <button type="button" onClick={() => setSearchMes('')} className="p-0.5 hover:text-slate-950 cursor-pointer">
+                          <X className="w-3 h-3" />
+                        </button>
+                      </span>
+                    )}
+
+                    {searchAnio && (
+                      <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[10px] font-medium bg-white text-slate-800 border border-slate-200 shadow-2xs">
+                        <span>Año: "{searchAnio}"</span>
+                        <button type="button" onClick={() => setSearchAnio('')} className="p-0.5 hover:text-slate-950 cursor-pointer">
+                          <X className="w-3 h-3" />
+                        </button>
+                      </span>
+                    )}
+
+                    {searchMetraje && (
+                      <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[10px] font-medium bg-white text-slate-800 border border-slate-200 shadow-2xs">
+                        <span>Metraje: "{searchMetraje} m²"</span>
+                        <button type="button" onClick={() => setSearchMetraje('')} className="p-0.5 hover:text-slate-950 cursor-pointer">
+                          <X className="w-3 h-3" />
+                        </button>
+                      </span>
+                    )}
+
+                    {reporteSearch && (
+                      <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[10px] font-medium bg-white text-slate-800 border border-slate-200 shadow-2xs">
+                        <span>Búsqueda: "{reporteSearch}"</span>
+                        <button type="button" onClick={() => setReporteSearch('')} className="p-0.5 hover:text-slate-950 cursor-pointer">
+                          <X className="w-3 h-3" />
+                        </button>
+                      </span>
+                    )}
+                  </div>
+
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setReporteSearch('');
+                      setSearchAsesor('');
+                      setSearchManzana('');
+                      setSearchMes('');
+                      setSearchAnio('');
+                      setSearchMetraje('');
+                      setReportePage(1);
+                    }}
+                    className="text-[11px] font-semibold text-slate-600 hover:text-slate-900 underline flex items-center gap-1 cursor-pointer ml-auto"
+                  >
+                    <RotateCcw className="w-3 h-3 text-slate-500" />
+                    <span>Restablecer ({filteredReporteContratos.length})</span>
+                  </button>
+                </div>
+              )}
             </div>
 
             {/* Table */}
@@ -1094,65 +1433,329 @@ export const VentasModule: React.FC = () => {
       {moduleView === 'explorador' && (
         <div className="space-y-4">
           {/* Filter and Search Bar */}
-          <div className="bg-white border border-slate-200 rounded-xl p-3 flex flex-col sm:flex-row items-center justify-between gap-3 shadow-xs">
-            {/* Tabs Row */}
-            <div className="flex items-center gap-1 p-1 bg-slate-100 rounded-lg w-fit border border-slate-200">
-              <button
-                onClick={() => { setActiveTab('TODOS'); setCurrentPage(1); }}
-                className={`px-3 py-1.5 rounded-md text-xs font-medium transition-all flex items-center gap-1.5 cursor-pointer ${
-                  activeTab === 'TODOS' ? 'bg-white text-slate-900 shadow-xs' : 'text-slate-600 hover:text-slate-900'
-                }`}
-              >
-                <span>Todos</span>
-                <span className="text-[10px] text-slate-400 font-mono">({tabCounts.todos})</span>
-              </button>
+          <div className="bg-white border border-slate-200 rounded-xl p-3.5 space-y-3 shadow-xs">
+            {/* Fila 1: Modalidad Tabs + Buscador General */}
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+              {/* Tabs Row */}
+              <div className="flex items-center gap-1 p-1 bg-slate-100 rounded-lg w-fit border border-slate-200">
+                <button
+                  onClick={() => { setActiveTab('TODOS'); setCurrentPage(1); }}
+                  className={`px-3 py-1.5 rounded-md text-xs font-medium transition-all flex items-center gap-1.5 cursor-pointer ${
+                    activeTab === 'TODOS' ? 'bg-white text-slate-900 shadow-xs' : 'text-slate-600 hover:text-slate-900'
+                  }`}
+                >
+                  <span>Todos</span>
+                  <span className="text-[10px] text-slate-400 font-mono">({tabCounts.todos})</span>
+                </button>
 
-              <button
-                onClick={() => { setActiveTab('CREDITO'); setCurrentPage(1); }}
-                className={`px-3 py-1.5 rounded-md text-xs font-medium transition-all flex items-center gap-1.5 cursor-pointer ${
-                  activeTab === 'CREDITO' ? 'bg-white text-slate-900 shadow-xs' : 'text-slate-600 hover:text-slate-900'
-                }`}
-              >
-                <span>A Crédito</span>
-                <span className="text-[10px] text-slate-400 font-mono">({tabCounts.credito})</span>
-              </button>
+                <button
+                  onClick={() => { setActiveTab('CREDITO'); setCurrentPage(1); }}
+                  className={`px-3 py-1.5 rounded-md text-xs font-medium transition-all flex items-center gap-1.5 cursor-pointer ${
+                    activeTab === 'CREDITO' ? 'bg-white text-slate-900 shadow-xs' : 'text-slate-600 hover:text-slate-900'
+                  }`}
+                >
+                  <span>A Crédito</span>
+                  <span className="text-[10px] text-slate-400 font-mono">({tabCounts.credito})</span>
+                </button>
 
-              <button
-                onClick={() => { setActiveTab('CONTADO'); setCurrentPage(1); }}
-                className={`px-3 py-1.5 rounded-md text-xs font-medium transition-all flex items-center gap-1.5 cursor-pointer ${
-                  activeTab === 'CONTADO' ? 'bg-white text-slate-900 shadow-xs' : 'text-slate-600 hover:text-slate-900'
-                }`}
-              >
-                <span>Al Contado</span>
-                <span className="text-[10px] text-slate-400 font-mono">({tabCounts.contado})</span>
-              </button>
+                <button
+                  onClick={() => { setActiveTab('CONTADO'); setCurrentPage(1); }}
+                  className={`px-3 py-1.5 rounded-md text-xs font-medium transition-all flex items-center gap-1.5 cursor-pointer ${
+                    activeTab === 'CONTADO' ? 'bg-white text-slate-900 shadow-xs' : 'text-slate-600 hover:text-slate-900'
+                  }`}
+                >
+                  <span>Al Contado</span>
+                  <span className="text-[10px] text-slate-400 font-mono">({tabCounts.contado})</span>
+                </button>
 
-              <button
-                onClick={() => { setActiveTab('DESISTIDO'); setCurrentPage(1); }}
-                className={`px-3 py-1.5 rounded-md text-xs font-medium transition-all flex items-center gap-1.5 cursor-pointer ${
-                  activeTab === 'DESISTIDO' ? 'bg-white text-slate-900 shadow-xs' : 'text-slate-600 hover:text-slate-900'
-                }`}
-              >
-                <span>Desistidos</span>
-                <span className="text-[10px] text-slate-400 font-mono">({tabCounts.desistido})</span>
-              </button>
+                <button
+                  onClick={() => { setActiveTab('DESISTIDO'); setCurrentPage(1); }}
+                  className={`px-3 py-1.5 rounded-md text-xs font-medium transition-all flex items-center gap-1.5 cursor-pointer ${
+                    activeTab === 'DESISTIDO' ? 'bg-white text-slate-900 shadow-xs' : 'text-slate-600 hover:text-slate-900'
+                  }`}
+                >
+                  <span>Desistidos</span>
+                  <span className="text-[10px] text-slate-400 font-mono">({tabCounts.desistido})</span>
+                </button>
+              </div>
+
+              {/* Buscador General */}
+              <div className="relative w-full sm:w-80">
+                <Search className="w-4 h-4 text-slate-400 absolute left-3 top-2.5" />
+                <input
+                  type="text"
+                  value={searchTerm}
+                  onChange={(e) => {
+                    setSearchTerm(e.target.value);
+                    setCurrentPage(1);
+                  }}
+                  placeholder="Buscar por contrato, titular o DNI..."
+                  className="w-full pl-9 pr-8 py-2 bg-slate-50 hover:bg-white focus:bg-white border border-slate-200 rounded-lg text-slate-800 placeholder-slate-400 text-xs focus:outline-none focus:ring-1 focus:ring-emerald-500 transition-colors"
+                />
+                {searchTerm && (
+                  <button
+                    type="button"
+                    onClick={() => { setSearchTerm(''); setCurrentPage(1); }}
+                    className="absolute right-2.5 top-2.5 text-slate-400 hover:text-slate-600 cursor-pointer"
+                    title="Limpiar búsqueda"
+                  >
+                    <X className="w-3.5 h-3.5" />
+                  </button>
+                )}
+              </div>
             </div>
 
-            {/* Search */}
-            <div className="relative w-full sm:w-72">
-              <Search className="w-4 h-4 text-slate-400 absolute left-3 top-2.5" />
-              <input
-                type="text"
-                value={searchTerm}
-                onChange={(e) => {
-                  setSearchTerm(e.target.value);
-                  setCurrentPage(1);
-                }}
-                placeholder="Buscar por contrato, titular o DNI..."
-                className="w-full pl-9 pr-3 py-2 bg-slate-50 hover:bg-white focus:bg-white border border-slate-200 rounded-lg text-slate-800 placeholder-slate-400 text-xs focus:outline-none focus:ring-1 focus:ring-emerald-500 transition-colors"
-              />
+            {/* Fila 2: Buscadores Independientes (Asesor, Manzana, Periodo/Mes, Año, Metraje) */}
+            <div className="pt-2.5 border-t border-slate-100">
+              <div className="flex items-center gap-1.5 mb-2">
+                <Filter className="w-3.5 h-3.5 text-emerald-600" />
+                <span className="text-[11px] font-bold text-slate-700 uppercase tracking-wider">
+                  Buscadores Específicos
+                </span>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-5 gap-2">
+                {/* 1. Buscador Asesor */}
+                <div className="relative">
+                  <UserCheck className="w-3.5 h-3.5 text-slate-400 absolute left-2.5 top-2.5" />
+                  <input
+                    type="text"
+                    value={searchAsesor}
+                    onChange={(e) => {
+                      setSearchAsesor(e.target.value);
+                      setCurrentPage(1);
+                    }}
+                    placeholder="Buscar Asesor..."
+                    className={`w-full pl-8 pr-7 py-2 bg-slate-50 hover:bg-white focus:bg-white border rounded-lg text-slate-800 placeholder-slate-400 text-xs focus:outline-none focus:ring-1 focus:ring-emerald-500 transition-colors ${
+                      searchAsesor ? 'border-emerald-400 bg-emerald-50/40 font-medium' : 'border-slate-200'
+                    }`}
+                  />
+                  {searchAsesor && (
+                    <button
+                      type="button"
+                      onClick={() => { setSearchAsesor(''); setCurrentPage(1); }}
+                      className="absolute right-2 top-2.5 text-slate-400 hover:text-slate-600 cursor-pointer"
+                      title="Limpiar asesor"
+                    >
+                      <X className="w-3.5 h-3.5" />
+                    </button>
+                  )}
+                </div>
+
+                {/* 2. Buscador Manzana */}
+                <div className="relative">
+                  <MapPin className="w-3.5 h-3.5 text-slate-400 absolute left-2.5 top-2.5" />
+                  <input
+                    type="text"
+                    value={searchManzana}
+                    onChange={(e) => {
+                      setSearchManzana(e.target.value);
+                      setCurrentPage(1);
+                    }}
+                    placeholder="Buscar Manzana (ej. A, B)..."
+                    className={`w-full pl-8 pr-7 py-2 bg-slate-50 hover:bg-white focus:bg-white border rounded-lg text-slate-800 placeholder-slate-400 text-xs focus:outline-none focus:ring-1 focus:ring-emerald-500 transition-colors ${
+                      searchManzana ? 'border-emerald-400 bg-emerald-50/40 font-medium' : 'border-slate-200'
+                    }`}
+                  />
+                  {searchManzana && (
+                    <button
+                      type="button"
+                      onClick={() => { setSearchManzana(''); setCurrentPage(1); }}
+                      className="absolute right-2 top-2.5 text-slate-400 hover:text-slate-600 cursor-pointer"
+                      title="Limpiar manzana"
+                    >
+                      <X className="w-3.5 h-3.5" />
+                    </button>
+                  )}
+                </div>
+
+                {/* 3. Buscador Periodo o Mes */}
+                <div className="relative">
+                  <Calendar className="w-3.5 h-3.5 text-slate-400 absolute left-2.5 top-2.5" />
+                  <input
+                    type="text"
+                    value={searchMes}
+                    onChange={(e) => {
+                      setSearchMes(e.target.value);
+                      setCurrentPage(1);
+                    }}
+                    placeholder="Mes (ej. Octubre, Noviembre)..."
+                    className={`w-full pl-8 pr-7 py-2 bg-slate-50 hover:bg-white focus:bg-white border rounded-lg text-slate-800 placeholder-slate-400 text-xs focus:outline-none focus:ring-1 focus:ring-emerald-500 transition-colors ${
+                      searchMes ? 'border-emerald-400 bg-emerald-50/40 font-medium' : 'border-slate-200'
+                    }`}
+                  />
+                  {searchMes && (
+                    <button
+                      type="button"
+                      onClick={() => { setSearchMes(''); setCurrentPage(1); }}
+                      className="absolute right-2 top-2.5 text-slate-400 hover:text-slate-600 cursor-pointer"
+                      title="Limpiar mes"
+                    >
+                      <X className="w-3.5 h-3.5" />
+                    </button>
+                  )}
+                </div>
+
+                {/* 4. Buscador Año */}
+                <div className="relative">
+                  <Clock className="w-3.5 h-3.5 text-slate-400 absolute left-2.5 top-2.5" />
+                  <input
+                    type="text"
+                    value={searchAnio}
+                    onChange={(e) => {
+                      setSearchAnio(e.target.value);
+                      setCurrentPage(1);
+                    }}
+                    placeholder="Año (ej. 2024, 2025, 2026)..."
+                    className={`w-full pl-8 pr-7 py-2 bg-slate-50 hover:bg-white focus:bg-white border rounded-lg text-slate-800 placeholder-slate-400 text-xs focus:outline-none focus:ring-1 focus:ring-emerald-500 transition-colors ${
+                      searchAnio ? 'border-emerald-400 bg-emerald-50/40 font-medium' : 'border-slate-200'
+                    }`}
+                  />
+                  {searchAnio && (
+                    <button
+                      type="button"
+                      onClick={() => { setSearchAnio(''); setCurrentPage(1); }}
+                      className="absolute right-2 top-2.5 text-slate-400 hover:text-slate-600 cursor-pointer"
+                      title="Limpiar año"
+                    >
+                      <X className="w-3.5 h-3.5" />
+                    </button>
+                  )}
+                </div>
+
+                {/* 5. Buscador Metraje */}
+                <div className="relative">
+                  <Layers className="w-3.5 h-3.5 text-slate-400 absolute left-2.5 top-2.5" />
+                  <input
+                    type="text"
+                    value={searchMetraje}
+                    onChange={(e) => {
+                      setSearchMetraje(e.target.value);
+                      setCurrentPage(1);
+                    }}
+                    placeholder="Metraje m² (ej. 120, 90)..."
+                    className={`w-full pl-8 pr-7 py-2 bg-slate-50 hover:bg-white focus:bg-white border rounded-lg text-slate-800 placeholder-slate-400 text-xs focus:outline-none focus:ring-1 focus:ring-emerald-500 transition-colors ${
+                      searchMetraje ? 'border-emerald-400 bg-emerald-50/40 font-medium' : 'border-slate-200'
+                    }`}
+                  />
+                  {searchMetraje && (
+                    <button
+                      type="button"
+                      onClick={() => { setSearchMetraje(''); setCurrentPage(1); }}
+                      className="absolute right-2 top-2.5 text-slate-400 hover:text-slate-600 cursor-pointer"
+                      title="Limpiar metraje"
+                    >
+                      <X className="w-3.5 h-3.5" />
+                    </button>
+                  )}
+                </div>
+              </div>
             </div>
           </div>
+
+          {/* Active filters pill bar */}
+          {(searchTerm || searchAsesor || searchManzana || searchMes || searchAnio || searchMetraje) && (
+            <div className="flex flex-wrap items-center justify-between gap-2 px-3.5 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs">
+              <div className="flex flex-wrap items-center gap-1.5">
+                <span className="text-[11px] font-semibold text-slate-600">Filtros activos:</span>
+
+                {searchAsesor && (
+                  <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-md text-[11px] font-medium bg-white text-slate-800 border border-slate-200 shadow-2xs">
+                    <span>Asesor: "{searchAsesor}"</span>
+                    <button
+                      type="button"
+                      onClick={() => { setSearchAsesor(''); setCurrentPage(1); }}
+                      className="hover:text-slate-950 cursor-pointer p-0.5"
+                    >
+                      <X className="w-3 h-3" />
+                    </button>
+                  </span>
+                )}
+
+                {searchManzana && (
+                  <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-md text-[11px] font-medium bg-white text-slate-800 border border-slate-200 shadow-2xs">
+                    <span>Mz: "{searchManzana}"</span>
+                    <button
+                      type="button"
+                      onClick={() => { setSearchManzana(''); setCurrentPage(1); }}
+                      className="hover:text-slate-950 cursor-pointer p-0.5"
+                    >
+                      <X className="w-3 h-3" />
+                    </button>
+                  </span>
+                )}
+
+                {searchMes && (
+                  <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-md text-[11px] font-medium bg-white text-slate-800 border border-slate-200 shadow-2xs">
+                    <span>Mes: "{searchMes}"</span>
+                    <button
+                      type="button"
+                      onClick={() => { setSearchMes(''); setCurrentPage(1); }}
+                      className="hover:text-slate-950 cursor-pointer p-0.5"
+                    >
+                      <X className="w-3 h-3" />
+                    </button>
+                  </span>
+                )}
+
+                {searchAnio && (
+                  <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-md text-[11px] font-medium bg-white text-slate-800 border border-slate-200 shadow-2xs">
+                    <span>Año: "{searchAnio}"</span>
+                    <button
+                      type="button"
+                      onClick={() => { setSearchAnio(''); setCurrentPage(1); }}
+                      className="hover:text-slate-950 cursor-pointer p-0.5"
+                    >
+                      <X className="w-3 h-3" />
+                    </button>
+                  </span>
+                )}
+
+                {searchMetraje && (
+                  <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-md text-[11px] font-medium bg-white text-slate-800 border border-slate-200 shadow-2xs">
+                    <span>Metraje: "{searchMetraje} m²"</span>
+                    <button
+                      type="button"
+                      onClick={() => { setSearchMetraje(''); setCurrentPage(1); }}
+                      className="hover:text-slate-950 cursor-pointer p-0.5"
+                    >
+                      <X className="w-3 h-3" />
+                    </button>
+                  </span>
+                )}
+
+                {searchTerm && (
+                  <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-md text-[11px] font-medium bg-white text-slate-800 border border-slate-200 shadow-2xs">
+                    <span>Búsqueda: "{searchTerm}"</span>
+                    <button
+                      type="button"
+                      onClick={() => { setSearchTerm(''); setCurrentPage(1); }}
+                      className="hover:text-slate-950 cursor-pointer p-0.5"
+                    >
+                      <X className="w-3 h-3" />
+                    </button>
+                  </span>
+                )}
+              </div>
+
+              <button
+                type="button"
+                onClick={() => {
+                  setSearchTerm('');
+                  setSearchAsesor('');
+                  setSearchManzana('');
+                  setSearchMes('');
+                  setSearchAnio('');
+                  setSearchMetraje('');
+                  setCurrentPage(1);
+                }}
+                className="text-[11px] font-semibold text-slate-600 hover:text-slate-900 underline flex items-center gap-1 cursor-pointer ml-auto"
+              >
+                <RotateCcw className="w-3 h-3 text-slate-500" />
+                <span>Restablecer filtros ({filteredContratos.length} expedientes)</span>
+              </button>
+            </div>
+          )}
 
           {/* Contracts Table */}
           <div className="bg-white border border-slate-200 rounded-xl overflow-hidden shadow-xs">

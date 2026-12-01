@@ -2,6 +2,7 @@ import React, { useState, useRef } from 'react';
 import * as XLSX from 'xlsx';
 import { useData } from '../../context/DataContext';
 import { Lote, EstadoLote } from '../../types/database';
+import { sortLotesOfficial } from '../../utils/lotesOrder';
 import { toast } from 'sonner';
 import { 
   UploadCloud, 
@@ -243,7 +244,8 @@ export const ImportarLotesModal: React.FC<ImportarLotesModalProps> = ({ isOpen, 
   // Download official Excel template with current lots
   const handleDownloadTemplate = () => {
     try {
-      const templateData = lotes.map(l => ({
+      const sortedLotes = sortLotesOfficial(lotes);
+      const templateData = sortedLotes.map(l => ({
         ETAPA: l.etapa,
         MZ: l.manzana,
         LOTE: l.numero_lote,

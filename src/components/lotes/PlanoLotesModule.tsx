@@ -5,6 +5,7 @@ import { Lote, Contrato } from '../../types/database';
 import { toast } from 'sonner';
 import { ImportarLotesModal } from './ImportarLotesModal';
 import { EditarLoteModal } from './EditarLoteModal';
+import { sortLotesOfficial } from '../../utils/lotesOrder';
 import { 
   Building2, 
   Search, 
@@ -149,7 +150,8 @@ export const PlanoLotesModule: React.FC = () => {
 
   const handleExportExcel = () => {
     try {
-      const records = filteredLotes.map(l => {
+      const sortedLotes = sortLotesOfficial(filteredLotes);
+      const records = sortedLotes.map(l => {
         const contract = getContractForLote(l);
         const cobranza = getCobranzaForLote(l);
         const cl = contract?.cliente || (contract as any)?.clientes;

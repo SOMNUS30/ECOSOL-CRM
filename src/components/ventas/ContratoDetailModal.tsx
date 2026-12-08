@@ -28,6 +28,60 @@ import {
 import { DesistirClienteModal } from '../cobranzas/DesistirClienteModal';
 import { ReactivarClienteModal } from '../cobranzas/ReactivarClienteModal';
 
+const MESES_COMPLETOS = [
+  'Enero', 'Febrero', 'Marzo', 'Abril', 'Mayo', 'Junio',
+  'Julio', 'Agosto', 'Septiembre', 'Octubre', 'Noviembre', 'Diciembre'
+];
+
+interface PagoCuotaMeta {
+  isCuota: boolean;
+  cuotaLabel: string;
+  mesLabel: string;
+  badgeStyle: string;
+}
+
+function getMesParaCuota(
+  numeroCuota: number,
+  fechaPrimerPago?: string | null,
+  proximoVencimiento?: string | null,
+  proximoNumeroCuota?: number | null,
+  totalCuotasPagadas?: number
+): string {
+  if (fechaPrimerPago) {
+    const parts = fechaPrimerPago.split('T')[0].split('-').map(Number);
+    if (parts.length === 3 && parts[0] && parts[1]) {
+      const d = new Date(parts[0], parts[1] - 1 + (numeroCuota - 1), 1);
+      return `${MESES_COMPLETOS[d.getMonth()]} ${d.getFullYear()}`;
+    }
+  }
+
+  if (proximoVencimiento) {
+    const parts = proximoVencimiento.split('T')[0].split('-').map(Number);
+    if (parts.length === 3 && parts[0] && parts[1]) {
+      const proxNum = Number(proximoNumeroCuota) || ((totalCuotasPagadas || 0) + 1);
+      const diff = proxNum - numeroCuota;
+      const d = new Date(parts[0], parts[1] - 1 - diff, 1);
+      return `${MESES_COMPLETOS[d.getMonth()]} ${d.getFullYear()}`;
+    }
+  }
+
+  return '';
+}
+
+function isPagoCuotaMensual(tipoPago?: string): boolean {
+  const tp = (tipoPago || '').toUpperCase().trim();
+  if (!tp) return true;
+  if (
+    tp.includes('INICIAL') ||
+    tp.includes('SEPARACION') ||
+    tp.includes('CONTADO') ||
+    tp.includes('AMORTIZACION')
+  ) {
+    return false;
+  }
+  return true;
+}
+
 interface ContratoDetailModalProps {
   contrato: Contrato | null;
   onClose: () => void;
@@ -69,6 +123,14 @@ export const ContratoDetailModal: React.FC<ContratoDetailModalProps> = ({ contra
   }, [initialContrato]);
 
   // ALL hooks MUST be called unconditionally at the top of the component before any early return!
+  const matchCobranza = useMemo(() => {
+    if (!contrato) return undefined;
+    return (cobranzas || []).find(
+      c => c.codigo_contrato === contrato.codigo_contrato ||
+           String(c.contrato_id) === String(contrato.id)
+    );
+  }, [cobranzas, contrato]);
+
   const contractPagos = useMemo(() => {
     if (!contrato) return [];
     return (pagos || []).filter(
@@ -76,6 +138,108 @@ export const ContratoDetailModal: React.FC<ContratoDetailModalProps> = ({ contra
            (p.codigo_contrato && p.codigo_contrato === contrato.codigo_contrato)
     );
   }, [pagos, contrato]);
+
+  // Calcular número de cuota y mes correspondiente para cada pago del contrato
+  const { pagosConMeta, cuotasPrevias } = useMemo(() => {
+    if (!contrato || contractPagos.length === 0) {
+      return { pagosConMeta: [] as Array<{ pago: Pago; meta: PagoCuotaMeta }>, cuotasPrevias: 0 };
+    }
+
+    // 1. Ordenar cronológicamente ascendente (más antiguo primero) para numerar cuotas con precisión
+    const asc = [...contractPagos].sort((a, b) => {
+      const cmpFecha = (a.fecha_pago || '').localeCompare(b.fecha_pago || '');
+      if (cmpFecha !== 0) return cmpFecha;
+      return Number(a.id || 0) - Number(b.id || 0);
+    });
+
+    const montoCuota = Number(matchCobranza?.monto_cuota || contrato.monto_cuota || 0);
+    const getCuotasCubiertas = (p: Pago) =>
+      montoCuota > 0 ? Math.max(1, Math.round(Number(p.monto || 0) / montoCuota)) : 1;
+
+    const cuotaPagos = asc.filter(p => isPagoCuotaMensual(p.tipo_pago));
+    const totalCuotasEnHistorial = cuotaPagos.reduce((sum, p) => sum + getCuotasCubiertas(p), 0);
+
+    const totalCuotasPagadas = Number(
+      matchCobranza?.cuotas_pagadas ?? contrato.cuotas_pagadas_base ?? totalCuotasEnHistorial
+    );
+
+    const primeraCuotaHistorial = Math.max(1, totalCuotasPagadas - totalCuotasEnHistorial + 1);
+    const previas = Math.max(0, primeraCuotaHistorial - 1);
+
+    const fechaPrimerPago = matchCobranza?.fecha_primer_pago || contrato.fecha_primer_pago;
+    const proxVenc = matchCobranza?.proximo_vencimiento;
+    const proxNum = matchCobranza?.proximo_numero_cuota;
+
+    const metaById = new Map<string, PagoCuotaMeta>();
+    let cursor = primeraCuotaHistorial;
+
+    for (const p of asc) {
+      const tp = (p.tipo_pago || '').toUpperCase().trim();
+      const key = String(p.id);
+
+      if (isPagoCuotaMensual(p.tipo_pago)) {
+        const cant = getCuotasCubiertas(p);
+        const inicio = cursor;
+        const fin = cursor + cant - 1;
+        cursor += cant;
+
+        const mesInicio = getMesParaCuota(inicio, fechaPrimerPago, proxVenc, proxNum, totalCuotasPagadas);
+        const mesFin = fin > inicio
+          ? getMesParaCuota(fin, fechaPrimerPago, proxVenc, proxNum, totalCuotasPagadas)
+          : '';
+
+        metaById.set(key, {
+          isCuota: true,
+          cuotaLabel: fin > inicio ? `Cuotas ${inicio} - ${fin}` : `Cuota ${inicio}`,
+          mesLabel: fin > inicio && mesFin ? `${mesInicio} - ${mesFin}` : (mesInicio || 'Mes por definir'),
+          badgeStyle: 'bg-emerald-700 text-white'
+        });
+      } else if (tp.includes('INICIAL')) {
+        metaById.set(key, {
+          isCuota: false,
+          cuotaLabel: 'Inicial',
+          mesLabel: 'Pago inicial',
+          badgeStyle: 'bg-amber-600 text-white'
+        });
+      } else if (tp.includes('SEPARACION')) {
+        metaById.set(key, {
+          isCuota: false,
+          cuotaLabel: 'Separación',
+          mesLabel: 'Reserva',
+          badgeStyle: 'bg-slate-600 text-white'
+        });
+      } else if (tp.includes('CONTADO')) {
+        metaById.set(key, {
+          isCuota: false,
+          cuotaLabel: 'Al Contado',
+          mesLabel: 'Cancelación total',
+          badgeStyle: 'bg-blue-700 text-white'
+        });
+      } else if (tp.includes('AMORTIZACION')) {
+        metaById.set(key, {
+          isCuota: false,
+          cuotaLabel: 'Amortización',
+          mesLabel: 'Abono a capital',
+          badgeStyle: 'bg-slate-700 text-white'
+        });
+      } else {
+        metaById.set(key, {
+          isCuota: false,
+          cuotaLabel: p.tipo_pago || 'Pago',
+          mesLabel: '',
+          badgeStyle: 'bg-slate-600 text-white'
+        });
+      }
+    }
+
+    // 2. Mostrar en la tabla del más reciente al más antiguo
+    const desc = [...asc].reverse().map(pago => ({
+      pago,
+      meta: metaById.get(String(pago.id))!
+    }));
+
+    return { pagosConMeta: desc, cuotasPrevias: previas };
+  }, [contractPagos, contrato, matchCobranza]);
 
   const clientContracts = useMemo(() => {
     if (!contrato) return [];
@@ -130,7 +294,6 @@ export const ContratoDetailModal: React.FC<ContratoDetailModalProps> = ({ contra
   const isContado = contrato.forma_compra === 'CONTADO' || contrato.estado === 'LIQUIDADO';
   const cliente = fullCliente || contrato.cliente || (contrato as any).clientes;
   const lote = contrato.lote || (contrato as any).lotes;
-  const matchCobranza = (cobranzas || []).find(c => c.codigo_contrato === contrato.codigo_contrato);
 
   const handleSelectContract = (c: Contrato) => {
     setContrato(c);
@@ -218,7 +381,7 @@ export const ContratoDetailModal: React.FC<ContratoDetailModalProps> = ({ contra
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/40 backdrop-blur-xs">
-      <div className="relative w-full max-w-3xl max-h-[90vh] bg-white border border-slate-200 rounded-xl shadow-xl overflow-hidden flex flex-col">
+      <div className="relative w-full max-w-4xl max-h-[90vh] bg-white border border-slate-200 rounded-xl shadow-xl overflow-hidden flex flex-col">
         {/* Header */}
         <div className="px-5 py-4 border-b border-slate-200 flex items-center justify-between shrink-0">
           <div className="flex items-center gap-3">
@@ -611,6 +774,9 @@ export const ContratoDetailModal: React.FC<ContratoDetailModalProps> = ({ contra
                 </div>
                 <p className="text-[11px] text-slate-400">
                   Cuotas y abonos registrados exclusivamente para este contrato. Total abonado: <span className="font-medium text-emerald-700">S/ {totalAbonadoLote.toLocaleString('es-PE', { minimumFractionDigits: 2 })}</span>
+                  {cuotasPrevias > 0 && (
+                    <span className="text-slate-400"> • Cuotas 1 a {cuotasPrevias} registradas en historial previo</span>
+                  )}
                 </p>
               </div>
               <button
@@ -622,11 +788,12 @@ export const ContratoDetailModal: React.FC<ContratoDetailModalProps> = ({ contra
               </button>
             </div>
 
-            <div className="rounded-lg border border-slate-200 overflow-hidden">
+            <div className="rounded-lg border border-slate-200 overflow-x-auto">
               <table className="w-full text-left text-xs">
                 <thead className="bg-slate-50 text-slate-500 uppercase text-[11px] font-medium border-b border-slate-200">
                   <tr>
-                    <th className="px-3 py-2">Fecha</th>
+                    <th className="px-3 py-2">Fecha Pago</th>
+                    <th className="px-3 py-2">Cuota / Mes</th>
                     <th className="px-3 py-2">Tipo</th>
                     <th className="px-3 py-2">N° Operación</th>
                     <th className="px-3 py-2">Canal</th>
@@ -635,9 +802,9 @@ export const ContratoDetailModal: React.FC<ContratoDetailModalProps> = ({ contra
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-100 text-slate-700">
-                  {contractPagos.length === 0 ? (
+                  {pagosConMeta.length === 0 ? (
                     <tr>
-                      <td colSpan={6} className="px-4 py-8 text-center text-slate-400 space-y-1">
+                      <td colSpan={7} className="px-4 py-8 text-center text-slate-400 space-y-1">
                         <p className="font-semibold text-slate-600">
                           No hay pagos registrados para este lote específico ({contrato.codigo_contrato}: Mz {lote?.manzana || '-'} Lt {lote?.numero_lote || '-'}).
                         </p>
@@ -649,24 +816,36 @@ export const ContratoDetailModal: React.FC<ContratoDetailModalProps> = ({ contra
                       </td>
                     </tr>
                   ) : (
-                    contractPagos.map((p) => (
+                    pagosConMeta.map(({ pago: p, meta }) => (
                       <tr key={p.id} className="hover:bg-slate-50/80">
-                        <td className="px-3 py-2 whitespace-nowrap text-slate-500 font-mono text-[11px]">
+                        <td className="px-3 py-1.5 whitespace-nowrap text-slate-500 font-mono text-[11px]">
                           {p.fecha_pago}
                         </td>
-                        <td className="px-3 py-2 font-medium text-slate-800">
+                        <td className="px-3 py-1.5 whitespace-nowrap">
+                          <div className="flex items-center gap-2">
+                            <span className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-[11px] font-bold ${meta.badgeStyle}`}>
+                              {meta.cuotaLabel}
+                            </span>
+                            {meta.mesLabel && (
+                              <span className="text-[11px] text-slate-600 font-medium">
+                                {meta.mesLabel}
+                              </span>
+                            )}
+                          </div>
+                        </td>
+                        <td className="px-3 py-1.5 font-medium text-slate-700 text-[11px] whitespace-nowrap">
                           {p.tipo_pago}
                         </td>
-                        <td className="px-3 py-2 font-mono text-slate-600 text-[11px]">
-                          {p.numero_operacion}
+                        <td className="px-3 py-1.5 font-mono text-slate-600 text-[11px] whitespace-nowrap">
+                          {p.numero_operacion || '—'}
                         </td>
-                        <td className="px-3 py-2 text-slate-600">
-                          {p.metodo_pago}
+                        <td className="px-3 py-1.5 text-slate-600 whitespace-nowrap">
+                          {p.metodo_pago || '—'}
                         </td>
-                        <td className="px-3 py-2 text-right font-medium text-slate-900">
+                        <td className="px-3 py-1.5 text-right font-semibold text-slate-900 whitespace-nowrap">
                           S/ {Number(p.monto).toLocaleString('es-PE', { minimumFractionDigits: 2 })}
                         </td>
-                        <td className="px-3 py-2 text-center whitespace-nowrap">
+                        <td className="px-3 py-1.5 text-center whitespace-nowrap">
                           <div className="flex items-center justify-center gap-1.5">
                             <button
                               onClick={() => setActiveVoucher(p)}
@@ -776,6 +955,18 @@ export const ContratoDetailModal: React.FC<ContratoDetailModalProps> = ({ contra
 
             <div className="p-5 space-y-4 text-xs">
               <div className="p-3 bg-slate-50 border border-slate-200 rounded-lg space-y-2">
+                {(() => {
+                  const delMeta = pagosConMeta.find(item => String(item.pago.id) === String(pagoToDelete.id))?.meta;
+                  if (!delMeta) return null;
+                  return (
+                    <div className="flex justify-between items-center text-slate-600">
+                      <span>Cuota / Periodo:</span>
+                      <span className="font-semibold text-slate-900">
+                        {delMeta.cuotaLabel}{delMeta.mesLabel ? ` • ${delMeta.mesLabel}` : ''}
+                      </span>
+                    </div>
+                  );
+                })()}
                 <div className="flex justify-between items-center text-slate-600">
                   <span>N° Operación:</span>
                   <span className="font-mono font-bold text-slate-900">{pagoToDelete.numero_operacion || 'S/N'}</span>

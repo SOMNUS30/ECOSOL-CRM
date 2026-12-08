@@ -1,6 +1,5 @@
 import React, { useState, useMemo } from 'react';
 import { useData } from '../../context/DataContext';
-import { useCompany } from '../../context/CompanyContext';
 import { ControlCobranza, Contrato, EstadoContrato } from '../../types/database';
 import { calcularMora, nivelMora, MoraInfo, calcularEstadoCobranza } from '../../utils/mora';
 import { 
@@ -8,13 +7,10 @@ import {
   Eye, 
   Download, 
   CreditCard, 
-  MessageCircle, 
   ChevronLeft, 
   ChevronRight, 
   AlertTriangle, 
-  CheckCircle2, 
   Clock, 
-  Building2,
   Calendar,
   UserPlus,
   Wallet,
@@ -120,7 +116,6 @@ export const CobranzasModule: React.FC = () => {
   };
 
   const [sortBy, setSortBy] = useState<string>('CONTRATO');
-  const { buildWhatsAppMessage } = useCompany();
 
   // Filters & General Search
   const [searchTerm, setSearchTerm] = useState('');
@@ -347,7 +342,7 @@ export const CobranzasModule: React.FC = () => {
       hasPaidCuotas: true,
       numeroCuota: cuotasPagadas,
       mesNombre,
-      textoCuota: `Cuota #${cuotasPagadas}`,
+      textoCuota: `Cuota ${cuotasPagadas}`,
       mesOFecha: mesNombre ? `Mes de ${mesNombre}` : '',
       fechaReal: latestPago?.fecha_pago || null,
       montoReal: latestPago?.monto || null,
@@ -416,7 +411,7 @@ export const CobranzasModule: React.FC = () => {
         c.total_cuotas,
         c.monto_cuota,
         c.cuotas_pagadas,
-        `"${pInfo.hasPaidCuotas ? `Cuota #${pInfo.numeroCuota}` : pInfo.textoCuota}"`,
+        `"${pInfo.hasPaidCuotas ? `Cuota ${pInfo.numeroCuota}` : pInfo.textoCuota}"`,
         `"${pInfo.mesNombre || pInfo.mesOFecha}"`,
         `"${pInfo.fechaReal || 'N/D'}"`,
         c.cuotas_pendientes,
@@ -442,22 +437,6 @@ export const CobranzasModule: React.FC = () => {
     document.body.removeChild(link);
   };
 
-  // WhatsApp reminder message builder
-  const getWhatsAppUrl = (c: ControlCobranza) => {
-    const cleanPhone = (c.telefono || '').replace(/[^0-9]/g, '');
-    const phone = cleanPhone.length === 9 ? `51${cleanPhone}` : cleanPhone;
-    const msg = buildWhatsAppMessage({
-      cliente: c.propietario,
-      cuota: c.proximo_numero_cuota || (c.cuotas_pagadas + 1),
-      monto: Number(c.monto_cuota).toLocaleString('es-PE', { minimumFractionDigits: 2 }),
-      manzana: c.manzana,
-      lote: c.numero_lote,
-      contrato: c.codigo_contrato,
-      fecha: formatDueDate(c.proximo_vencimiento)
-    });
-    return `https://wa.me/${phone}?text=${encodeURIComponent(msg)}`;
-  };
-
   // Overdue (mora) cell: cuotas vencidas, monto adeudado y días de atraso
   const renderMoraCell = (c: CobranzaConMora) => {
     const { cuotasVencidas, montoVencido, diasAtraso, numerosCuotas } = c.mora;
@@ -466,46 +445,46 @@ export const CobranzasModule: React.FC = () => {
       return <span className="text-[11px] text-slate-400">Sin deuda vencida</span>;
     }
     const styles = {
-      leve: 'bg-amber-50 text-amber-700 border-amber-200',
-      moderada: 'bg-orange-50 text-orange-700 border-orange-200',
-      grave: 'bg-rose-50 text-rose-700 border-rose-200'
+      leve: 'bg-amber-600 text-white',
+      moderada: 'bg-orange-600 text-white',
+      grave: 'bg-red-600 text-white'
     }[nivel];
     const rango = numerosCuotas.length > 1
-      ? `Cuotas #${numerosCuotas[0]} a #${numerosCuotas[numerosCuotas.length - 1]}`
-      : `Cuota #${numerosCuotas[0]}`;
+      ? `Cuotas ${numerosCuotas[0]} a ${numerosCuotas[numerosCuotas.length - 1]}`
+      : `Cuota ${numerosCuotas[0]}`;
     return (
-      <div title={rango}>
-        <span className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[11px] font-semibold border ${styles}`}>
-          <AlertTriangle className="w-3 h-3" />
-          Debe {cuotasVencidas} {cuotasVencidas === 1 ? 'cuota' : 'cuotas'}
-        </span>
-        <div className="text-[11px] font-semibold text-rose-600 mt-1">
-          S/ {montoVencido.toLocaleString('es-PE', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+      <div title={rango} className="leading-tight">
+        <div className="flex items-center gap-2">
+          <span className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-[11px] font-bold tracking-tight ${styles}`}>
+            Debe {cuotasVencidas} {cuotasVencidas === 1 ? 'cuota' : 'cuotas'}
+          </span>
+          <span className="text-xs font-bold text-red-700">
+            S/ {montoVencido.toLocaleString('es-PE', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+          </span>
         </div>
-        <div className="text-[10px] text-slate-400">
-          {diasAtraso} {diasAtraso === 1 ? 'día' : 'días'} de atraso • {rango}
+        <div className="text-[10px] text-slate-500 flex items-center gap-2 mt-0.5">
+          <span>{diasAtraso} {diasAtraso === 1 ? 'día' : 'días'} de atraso</span>
+          <span className="font-semibold text-slate-600">{rango}</span>
         </div>
       </div>
     );
   };
 
-  // Status badge with capsule pills like the reference system
+  // Status badge with solid capsule pills
   const renderEstadoBadge = (c: ControlCobranza & { mora?: MoraInfo }) => {
     const isLiquidado = c.estado_cobranza === 'LIQUIDADO' || c.estado === 'LIQUIDADO' || Number(c.saldo_restante) <= 0 || Number(c.cuotas_pendientes) <= 0;
     if (isLiquidado) {
       return (
-        <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-[11px] font-bold tracking-wider uppercase bg-blue-100/70 text-blue-700 border border-blue-300/60 shadow-xs">
-          <CheckCircle2 className="w-3 h-3" />
-          <span>Liquidado</span>
+        <span className="inline-flex items-center px-3 py-0.5 rounded-full text-[11px] font-bold tracking-wide uppercase bg-blue-700 text-white">
+          Liquidado
         </span>
       );
     }
 
     if (c.estado === 'DESISTIDO' || c.estado_cobranza === 'DESISTIDO') {
       return (
-        <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-[11px] font-bold tracking-wider uppercase bg-slate-100 text-slate-500 border border-slate-300/60 shadow-xs">
-          <UserX className="w-3 h-3 text-slate-400" />
-          <span>Desistido</span>
+        <span className="inline-flex items-center px-3 py-0.5 rounded-full text-[11px] font-bold tracking-wide uppercase bg-slate-500 text-white">
+          Desistido
         </span>
       );
     }
@@ -518,36 +497,32 @@ export const CobranzasModule: React.FC = () => {
       return (
         <span 
           title={c.mora?.vencidaDesde ? ('Vencido desde ' + c.mora.vencidaDesde + ' - ' + c.mora.diasAtraso + ' días de atraso') : 'Cuota vencida'}
-          className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-[11px] font-bold tracking-wider uppercase bg-rose-100/70 text-rose-700 border border-rose-300/60 shadow-xs"
+          className="inline-flex items-center px-3 py-0.5 rounded-full text-[11px] font-bold tracking-wide uppercase bg-red-600 text-white"
         >
-          <AlertTriangle className="w-3 h-3 text-rose-600" />
-          <span>Vencido</span>
+          Vencido
         </span>
       );
     }
 
     if (est === 'VENCE HOY') {
       return (
-        <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-[11px] font-bold tracking-wider uppercase bg-amber-100/70 text-amber-700 border border-amber-300/60 shadow-xs">
-          <Clock className="w-3 h-3 text-amber-600" />
-          <span>Vence Hoy</span>
+        <span className="inline-flex items-center px-3 py-0.5 rounded-full text-[11px] font-bold tracking-wide uppercase bg-orange-600 text-white">
+          Vence Hoy
         </span>
       );
     }
 
     if (est === 'POR VENCER') {
       return (
-        <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-[11px] font-bold tracking-wider uppercase bg-amber-100/70 text-amber-700 border border-amber-300/60 shadow-xs">
-          <Clock className="w-3 h-3 text-amber-600" />
-          <span>Por Vencer</span>
+        <span className="inline-flex items-center px-3 py-0.5 rounded-full text-[11px] font-bold tracking-wide uppercase bg-amber-600 text-white">
+          Por Vencer
         </span>
       );
     }
 
     return (
-      <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-[11px] font-bold tracking-wider uppercase bg-emerald-100/70 text-emerald-700 border border-emerald-300/60 shadow-xs">
-        <CheckCircle2 className="w-3 h-3 text-emerald-600" />
-        <span>Al Día</span>
+      <span className="inline-flex items-center px-3 py-0.5 rounded-full text-[11px] font-bold tracking-wide uppercase bg-emerald-700 text-white">
+        Al Día
       </span>
     );
   };
@@ -1230,37 +1205,35 @@ export const CobranzasModule: React.FC = () => {
           <table className="w-full text-left text-xs">
             <thead className="bg-slate-50/70 text-slate-400 uppercase text-[11px] font-bold border-b border-slate-100 tracking-wider">
               <tr>
-                <th className="px-4 py-3">Contrato &amp; Lote</th>
-                <th className="px-4 py-3">Propietario / Contacto</th>
-                <th className="px-4 py-3 w-40">Avance de Cuotas</th>
-                <th className="px-4 py-3">Deuda Vencida</th>
-                <th className="px-4 py-3">Último Pago Realizado</th>
-                <th className="px-4 py-3">Próximo Vencimiento</th>
-                <th className="px-4 py-3 text-right">Cuota</th>
-                <th className="px-4 py-3 text-right">Saldo Restante</th>
-                <th className="px-4 py-3 text-center">Estado</th>
-                <th className="px-4 py-3 text-center">Acciones</th>
+                <th className="px-3 py-2.5">Lote</th>
+                <th className="px-3 py-2.5">Propietario</th>
+                <th className="px-3 py-2.5 w-32">Avance</th>
+                <th className="px-3 py-2.5">Deuda Vencida</th>
+                <th className="px-3 py-2.5">Último Pago Realizado</th>
+                <th className="px-3 py-2.5">Próximo Vencimiento</th>
+                <th className="px-3 py-2.5 text-right">Cuota</th>
+                <th className="px-3 py-2.5 text-center">Estado</th>
+                <th className="px-3 py-2.5 text-center">Acciones</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100 text-slate-700">
               {loading ? (
                 Array.from({ length: 6 }).map((_, i) => (
                   <tr key={i} className="animate-pulse">
-                    <td className="px-4 py-3.5"><div className="h-4 bg-slate-100 rounded w-28"></div></td>
-                    <td className="px-4 py-3.5"><div className="h-4 bg-slate-100 rounded w-40"></div></td>
-                    <td className="px-4 py-3.5"><div className="h-4 bg-slate-100 rounded w-32"></div></td>
-                    <td className="px-4 py-3.5"><div className="h-4 bg-slate-100 rounded w-24"></div></td>
-                    <td className="px-4 py-3.5"><div className="h-4 bg-slate-100 rounded w-32"></div></td>
-                    <td className="px-4 py-3.5"><div className="h-4 bg-slate-100 rounded w-36"></div></td>
-                    <td className="px-4 py-3.5"><div className="h-4 bg-slate-100 rounded w-16 ml-auto"></div></td>
-                    <td className="px-4 py-3.5"><div className="h-4 bg-slate-100 rounded w-20 ml-auto"></div></td>
-                    <td className="px-4 py-3.5"><div className="h-4 bg-slate-100 rounded w-16 mx-auto"></div></td>
-                    <td className="px-4 py-3.5"><div className="h-6 bg-slate-100 rounded w-20 mx-auto"></div></td>
+                    <td className="px-3 py-2"><div className="h-4 bg-slate-100 rounded w-20"></div></td>
+                    <td className="px-3 py-2"><div className="h-4 bg-slate-100 rounded w-40"></div></td>
+                    <td className="px-3 py-2"><div className="h-4 bg-slate-100 rounded w-24"></div></td>
+                    <td className="px-3 py-2"><div className="h-4 bg-slate-100 rounded w-28"></div></td>
+                    <td className="px-3 py-2"><div className="h-4 bg-slate-100 rounded w-32"></div></td>
+                    <td className="px-3 py-2"><div className="h-4 bg-slate-100 rounded w-24"></div></td>
+                    <td className="px-3 py-2"><div className="h-4 bg-slate-100 rounded w-16 ml-auto"></div></td>
+                    <td className="px-3 py-2"><div className="h-4 bg-slate-100 rounded w-16 mx-auto"></div></td>
+                    <td className="px-3 py-2"><div className="h-6 bg-slate-100 rounded w-20 mx-auto"></div></td>
                   </tr>
                 ))
               ) : paginatedCobranzas.length === 0 ? (
                 <tr>
-                  <td colSpan={10} className="px-4 py-12 text-center text-slate-400">
+                  <td colSpan={9} className="px-4 py-12 text-center text-slate-400">
                     <AlertTriangle className="w-6 h-6 text-slate-400 mx-auto mb-2" />
                     <p className="text-xs font-medium text-slate-700">No se encontraron contratos con los filtros aplicados</p>
                     <p className="text-[11px] text-slate-500 mt-0.5">Pruebe ajustando el término de búsqueda o seleccione otra opción</p>
@@ -1273,108 +1246,82 @@ export const CobranzasModule: React.FC = () => {
 
                   return (
                     <tr key={c.codigo_contrato} className="hover:bg-slate-50/80 transition-colors">
-                      {/* Contrato & Lote */}
-                      <td className="px-4 py-3">
+                      {/* Lote */}
+                      <td className="px-3 py-2 whitespace-nowrap leading-tight">
                         <button
                           type="button"
                           onClick={() => handleVerFicha(c)}
-                          className="font-semibold text-slate-900 font-mono text-xs hover:text-emerald-600 transition-colors cursor-pointer text-left flex items-center gap-1 group"
-                          title="Clic para ver ficha completa"
+                          className="font-bold text-slate-900 text-xs hover:text-emerald-700 transition-colors cursor-pointer text-left block tracking-tight"
+                          title={`Contrato ${c.codigo_contrato} - Clic para ver expediente`}
                         >
-                          <span>{c.codigo_contrato}</span>
-                          <Eye className="w-3 h-3 text-slate-400 opacity-0 group-hover:opacity-100 transition-opacity" />
+                          Mz {c.manzana} Lt {c.numero_lote}
                         </button>
-                        <div className="text-[11px] text-slate-500 mt-0.5 flex items-center gap-1">
-                          <Building2 className="w-3 h-3 text-slate-400" />
-                          <span>Mz {c.manzana} • Lt {c.numero_lote}{c.area_m2 ? ` • ${c.area_m2} m²` : ''}</span>
-                        </div>
+                        {c.area_m2 ? (
+                          <span className="text-[10px] font-medium text-slate-500 block mt-0.5">
+                            {c.area_m2} m²
+                          </span>
+                        ) : null}
                       </td>
 
-                      {/* Propietario / WhatsApp */}
-                      <td className="px-4 py-3">
+                      {/* Propietario */}
+                      <td className="px-3 py-2">
                         <button
                           type="button"
                           onClick={() => handleVerFicha(c)}
-                          className="font-medium text-slate-800 text-xs truncate max-w-xs hover:text-emerald-600 transition-colors cursor-pointer text-left block"
-                          title="Clic para ver ficha del cliente"
+                          className="font-semibold text-slate-800 text-xs hover:text-emerald-700 transition-colors cursor-pointer text-left block max-w-[260px] truncate"
+                          title={`${c.propietario} - Clic para ver ficha del cliente`}
                         >
                           {c.propietario}
                         </button>
-                        <div className="flex items-center gap-2.5 mt-0.5 text-[11px] text-slate-500">
-                          <span>DNI {c.dni}</span>
-                          {c.telefono && (
-                            <a
-                              href={getWhatsAppUrl(c)}
-                              target="_blank"
-                              rel="noreferrer"
-                              title="Enviar recordatorio de pago por WhatsApp"
-                              className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-full bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border border-emerald-200 transition-colors font-medium text-[10px]"
-                            >
-                              <MessageCircle className="w-2.5 h-2.5 text-emerald-600" />
-                              <span>{c.telefono}</span>
-                            </a>
-                          )}
-                        </div>
-                        {(c.asesor || c.mes_contrato) && (
-                          <div className="flex flex-wrap items-center gap-1.5 mt-1 text-[10px]">
-                            {c.asesor && (
-                              <span className="text-slate-600 bg-slate-100 px-1.5 py-0.2 rounded font-medium">
-                                Asesor: {c.asesor}
-                              </span>
-                            )}
-                            {c.mes_contrato && (
-                              <span className="text-slate-500 bg-slate-50 px-1.5 py-0.2 rounded border border-slate-200">
-                                {c.mes_contrato}
-                              </span>
-                            )}
-                          </div>
-                        )}
                       </td>
 
-                      {/* Visual Progress Bar */}
-                      <td className="px-4 py-3">
-                        <div className="flex items-center justify-between text-[11px] font-medium mb-1">
-                          <span className="text-slate-600">
-                            {c.cuotas_pagadas} de {c.total_cuotas} cuotas
+                      {/* Visual Progress Bar (compact 2-line) */}
+                      <td className="px-3 py-2 whitespace-nowrap" title={`${c.cuotas_pagadas} de ${c.total_cuotas} cuotas pagadas (${c.cuotas_pendientes} restantes)`}>
+                        <div className="flex items-center justify-between gap-2 text-[11px] font-medium mb-1 leading-tight">
+                          <span className="text-slate-600 font-semibold">
+                            {c.cuotas_pagadas}/{c.total_cuotas}
                           </span>
-                          <span className="text-slate-800 font-semibold">{percent}%</span>
+                          <span className="text-slate-800 font-bold">{percent}%</span>
                         </div>
                         <div className="w-full bg-slate-100 rounded-full h-1.5 overflow-hidden">
                           <div
                             className={`h-full rounded-full transition-all duration-300 ${
                               isLiquidado 
-                                ? 'bg-blue-500' 
+                                ? 'bg-blue-600' 
                                 : c.estado_cobranza === 'EN MORA'
-                                  ? 'bg-rose-500'
-                                  : 'bg-emerald-500'
+                                  ? 'bg-red-600'
+                                  : 'bg-emerald-600'
                             }`}
                             style={{ width: `${percent}%` }}
                           />
                         </div>
-                        <span className="text-[10px] text-slate-400 block mt-0.5">
-                          {c.cuotas_pendientes} cuotas restantes
-                        </span>
                       </td>
 
                       {/* Deuda Vencida (Mora) */}
-                      <td className="px-4 py-3 whitespace-nowrap">
+                      <td className="px-3 py-2 whitespace-nowrap">
                         {renderMoraCell(c)}
                       </td>
 
                       {/* Último Pago Realizado */}
-                      <td className="px-4 py-3 whitespace-nowrap">
+                      <td className="px-3 py-2 whitespace-nowrap leading-tight">
                         {(() => {
                           const pagoInfo = getUltimoPagoInfo(c);
 
                           if (isLiquidado && pagoInfo.hasPaidCuotas) {
                             return (
                               <div>
-                                <div className="font-semibold text-blue-700 text-xs flex items-center gap-1.5">
-                                  <CheckCircle2 className="w-3.5 h-3.5 text-blue-600 shrink-0" />
-                                  <span>{pagoInfo.textoCuota}</span>
+                                <div className="flex items-center gap-1.5">
+                                  <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-blue-700 text-white">
+                                    {pagoInfo.textoCuota}
+                                  </span>
+                                  {pagoInfo.mesNombre && (
+                                    <span className="text-slate-700 font-semibold text-xs">
+                                      {pagoInfo.mesNombre}
+                                    </span>
+                                  )}
                                 </div>
-                                <span className="text-[11px] text-blue-600/80 block mt-0.5">
-                                  {pagoInfo.mesNombre ? `Mes de ${pagoInfo.mesNombre}` : 'Total liquidado'}
+                                <span className="text-[10px] text-slate-500 block mt-0.5">
+                                  Total liquidado
                                 </span>
                               </div>
                             );
@@ -1383,11 +1330,10 @@ export const CobranzasModule: React.FC = () => {
                           if (!pagoInfo.hasPaidCuotas) {
                             return (
                               <div>
-                                <div className="font-medium text-amber-700 text-xs flex items-center gap-1.5">
-                                  <Clock className="w-3.5 h-3.5 text-amber-500 shrink-0" />
-                                  <span>{pagoInfo.textoCuota}</span>
-                                </div>
-                                <span className="text-[11px] text-slate-500 block mt-0.5">
+                                <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-amber-600 text-white">
+                                  {pagoInfo.textoCuota}
+                                </span>
+                                <span className="text-[10px] text-slate-500 block mt-0.5">
                                   {pagoInfo.mesOFecha}
                                 </span>
                               </div>
@@ -1396,14 +1342,17 @@ export const CobranzasModule: React.FC = () => {
 
                           return (
                             <div>
-                              <div className="font-medium text-slate-800 text-xs flex items-center gap-1.5">
-                                <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600 shrink-0" />
-                                <span className="font-bold text-emerald-800">{pagoInfo.textoCuota}</span>
+                              <div className="flex items-center gap-1.5">
+                                <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-emerald-700 text-white">
+                                  {pagoInfo.textoCuota}
+                                </span>
                                 {pagoInfo.mesNombre && (
-                                  <span className="text-slate-600 font-semibold">• {pagoInfo.mesNombre}</span>
+                                  <span className="text-slate-700 font-semibold text-xs">
+                                    {pagoInfo.mesNombre}
+                                  </span>
                                 )}
                               </div>
-                              <span className="text-[11px] text-slate-500 block mt-0.5">
+                              <span className="text-[10px] text-slate-500 block mt-0.5">
                                 {pagoInfo.fechaReal ? (
                                   <>Abono el {formatDueDate(pagoInfo.fechaReal)}</>
                                 ) : (
@@ -1416,16 +1365,15 @@ export const CobranzasModule: React.FC = () => {
                       </td>
 
                       {/* Próxima Cuota & Vencimiento */}
-                      <td className="px-4 py-3 whitespace-nowrap">
+                      <td className="px-3 py-2 whitespace-nowrap leading-tight">
                         {isLiquidado ? (
                           <span className="text-slate-400 text-[11px]">Total amortizado</span>
                         ) : (
                           <div>
-                            <div className="font-medium text-slate-800 text-xs flex items-center gap-1">
-                              <Calendar className="w-3 h-3 text-slate-400" />
-                              <span>Cuota #{c.proximo_numero_cuota || (c.cuotas_pagadas + 1)}</span>
-                            </div>
-                            <span className="text-[11px] text-slate-500 block mt-0.5">
+                            <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-slate-700 text-white">
+                              Cuota {c.proximo_numero_cuota || (c.cuotas_pagadas + 1)}
+                            </span>
+                            <span className="text-[10px] text-slate-500 block mt-0.5">
                               {formatDueDate(c.proximo_vencimiento)}
                             </span>
                           </div>
@@ -1433,19 +1381,19 @@ export const CobranzasModule: React.FC = () => {
                       </td>
 
                       {/* Cuota Mensual */}
-                      <td className="px-4 py-3 text-right whitespace-nowrap">
+                      <td className="px-3 py-2 text-right whitespace-nowrap leading-tight">
                         {Number(c.cuotas_pendientes) === 1 && Number(c.saldo_restante) > 0 && Number(c.saldo_restante) !== Number(c.monto_cuota) ? (
                           <>
                             <span className="font-bold text-emerald-800 text-xs block">
                               S/ {Number(c.saldo_restante).toLocaleString('es-PE', { minimumFractionDigits: 2 })}
                             </span>
-                            <span className="inline-block text-[9px] font-semibold text-emerald-700 bg-emerald-50 px-1.5 py-0.2 rounded border border-emerald-200">
+                            <span className="inline-block text-[9px] font-bold text-white bg-emerald-700 px-2 py-0.2 rounded-full mt-0.5">
                               Última cuota
                             </span>
                           </>
                         ) : (
                           <>
-                            <span className="font-medium text-slate-900 text-xs block">
+                            <span className="font-semibold text-slate-900 text-xs block">
                               S/ {Number(c.monto_cuota).toLocaleString('es-PE', { minimumFractionDigits: 2 })}
                             </span>
                             <span className="text-[10px] text-slate-400">Inicial: S/ {c.monto_inicial}</span>
@@ -1453,27 +1401,19 @@ export const CobranzasModule: React.FC = () => {
                         )}
                       </td>
 
-                      {/* Saldo Restante */}
-                      <td className="px-4 py-3 text-right whitespace-nowrap">
-                        <span className={`font-semibold text-xs block ${isLiquidado ? 'text-blue-600' : 'text-slate-900'}`}>
-                          S/ {Number(c.saldo_restante).toLocaleString('es-PE', { minimumFractionDigits: 2 })}
-                        </span>
-                        <span className="text-[10px] text-slate-400">Total: S/ {c.precio_venta}</span>
-                      </td>
-
                       {/* Estado Cobranza Badge */}
-                      <td className="px-4 py-3 text-center whitespace-nowrap">
+                      <td className="px-3 py-2 text-center whitespace-nowrap">
                         {renderEstadoBadge(c)}
                       </td>
 
                       {/* Action Buttons: Ver Ficha, Registrar Pago & Desistir / Reactivar */}
-                      <td className="px-4 py-3 text-center whitespace-nowrap">
-                        <div className="flex items-center justify-center gap-1.5">
+                      <td className="px-3 py-2 text-center whitespace-nowrap">
+                        <div className="flex items-center justify-center gap-1">
                           <button
                             type="button"
                             onClick={() => handleVerFicha(c)}
                             title="Ver ficha completa del cliente y contrato"
-                            className="inline-flex items-center gap-1 px-2.5 py-1.5 text-xs font-medium text-slate-700 hover:text-slate-900 bg-white hover:bg-slate-50 border border-slate-200 rounded-lg shadow-xs transition-colors cursor-pointer"
+                            className="inline-flex items-center gap-1 px-2 py-1 text-[11px] font-semibold text-slate-700 hover:text-slate-900 bg-white hover:bg-slate-50 border border-slate-200 rounded-lg shadow-xs transition-colors cursor-pointer"
                           >
                             <Eye className="w-3 h-3 text-slate-500" />
                             <span>Ficha</span>
@@ -1484,7 +1424,7 @@ export const CobranzasModule: React.FC = () => {
                               type="button"
                               onClick={() => setContratoToReactivar(c)}
                               title="Reactivar contrato de este cliente"
-                              className="inline-flex items-center gap-1 px-2.5 py-1.5 text-xs font-semibold text-slate-700 hover:text-emerald-800 bg-slate-100 hover:bg-emerald-50 border border-slate-300 hover:border-emerald-300 rounded-lg shadow-xs transition-colors cursor-pointer"
+                              className="inline-flex items-center gap-1 px-2 py-1 text-[11px] font-semibold text-slate-700 hover:text-emerald-800 bg-slate-100 hover:bg-emerald-50 border border-slate-300 hover:border-emerald-300 rounded-lg shadow-xs transition-colors cursor-pointer"
                             >
                               <RotateCcw className="w-3 h-3 text-slate-600" />
                               <span>Reactivar</span>
@@ -1495,7 +1435,7 @@ export const CobranzasModule: React.FC = () => {
                                 type="button"
                                 onClick={() => setSelectedContractForPayment(c)}
                                 title="Registrar nuevo pago / cuota"
-                                className="inline-flex items-center gap-1 px-2.5 py-1.5 text-xs font-medium text-white bg-emerald-600 hover:bg-emerald-700 rounded-lg shadow-xs transition-colors cursor-pointer"
+                                className="inline-flex items-center gap-1 px-2 py-1 text-[11px] font-semibold text-white bg-emerald-700 hover:bg-emerald-800 rounded-lg shadow-xs transition-colors cursor-pointer"
                               >
                                 <CreditCard className="w-3 h-3" />
                                 <span>Pagar</span>
@@ -1505,7 +1445,7 @@ export const CobranzasModule: React.FC = () => {
                                 type="button"
                                 onClick={() => setContratoToDesistir(c)}
                                 title="Desistir cliente / contrato"
-                                className="inline-flex items-center gap-1 px-2 py-1.5 text-xs font-medium text-slate-400 hover:text-rose-700 hover:bg-rose-50 border border-transparent hover:border-rose-200 rounded-lg transition-colors cursor-pointer"
+                                className="inline-flex items-center gap-1 px-1.5 py-1 text-[11px] font-medium text-slate-400 hover:text-red-700 hover:bg-red-50 border border-transparent hover:border-red-200 rounded-lg transition-colors cursor-pointer"
                               >
                                 <UserX className="w-3.5 h-3.5" />
                                 <span className="hidden xl:inline text-[11px]">Desistir</span>

@@ -47,16 +47,18 @@ export const PlanoLotesModule: React.FC = () => {
     };
   }, [lotes]);
 
+  const effectiveEtapa = etapaStats.etapa2 === 0 ? 'ALL' : selectedEtapa;
+
   // Overall lot stats based on active Etapa
   const lotStats = useMemo(() => {
-    const targetLotes = selectedEtapa === 'ALL' ? lotes : lotes.filter(l => Number(l.etapa) === Number(selectedEtapa));
+    const targetLotes = effectiveEtapa === 'ALL' ? lotes : lotes.filter(l => Number(l.etapa) === Number(effectiveEtapa));
     return {
       total: targetLotes.length,
       disponibles: targetLotes.filter(l => l.estado === 'DISPONIBLE').length,
       vendidos: targetLotes.filter(l => l.estado === 'VENDIDO').length,
       desistidos: targetLotes.filter(l => l.estado === 'DESISTIDO').length
     };
-  }, [lotes, selectedEtapa]);
+  }, [lotes, effectiveEtapa]);
 
   // Filtered lots
   const filteredLotes = useMemo(() => {
@@ -66,7 +68,7 @@ export const PlanoLotesModule: React.FC = () => {
     const qGen = searchTerm.trim().toLowerCase();
 
     return lotes.filter((l) => {
-      if (selectedEtapa !== 'ALL' && Number(l.etapa) !== Number(selectedEtapa)) return false;
+      if (effectiveEtapa !== 'ALL' && Number(l.etapa) !== Number(effectiveEtapa)) return false;
 
       if (qMzNorm) {
         const loteMzRaw = (l.manzana || '').toUpperCase().trim();
@@ -95,7 +97,7 @@ export const PlanoLotesModule: React.FC = () => {
       }
       return true;
     });
-  }, [lotes, selectedEtapa, searchMz, searchLote, selectedEstado, searchTerm]);
+  }, [lotes, effectiveEtapa, searchMz, searchLote, selectedEstado, searchTerm]);
 
   // Group lots by Manzana for display
   const lotsByManzana = useMemo(() => {
@@ -242,7 +244,9 @@ export const PlanoLotesModule: React.FC = () => {
             </span>
           </div>
           <p className="text-xs text-slate-500 mt-1">
-            Inventario maestro real sincronizado con Supabase (Etapas 1 y 2)
+            {etapaStats.etapa2 > 0
+              ? 'Inventario maestro real sincronizado con Supabase (Etapas 1 y 2)'
+              : 'Inventario maestro real sincronizado con Supabase (Etapa 1)'}
           </p>
         </div>
 
@@ -291,36 +295,47 @@ export const PlanoLotesModule: React.FC = () => {
         {/* Etapa Selector Tabs */}
         <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 pb-2.5">
           <div className="flex items-center gap-1.5 p-1 bg-slate-100/80 rounded-lg border border-slate-200 text-xs">
-            <button
-              onClick={() => setSelectedEtapa('ALL')}
-              className={`px-3 py-1.5 rounded-md font-semibold transition-all cursor-pointer ${
-                selectedEtapa === 'ALL'
-                  ? 'bg-white text-slate-900 shadow-2xs'
-                  : 'text-slate-600 hover:text-slate-900'
-              }`}
-            >
-              Todas las Etapas ({etapaStats.all})
-            </button>
-            <button
-              onClick={() => setSelectedEtapa(1)}
-              className={`px-3 py-1.5 rounded-md font-semibold transition-all cursor-pointer ${
-                selectedEtapa === 1
-                  ? 'bg-white text-emerald-700 shadow-2xs'
-                  : 'text-slate-600 hover:text-slate-900'
-              }`}
-            >
-              Etapa 1 ({etapaStats.etapa1})
-            </button>
-            <button
-              onClick={() => setSelectedEtapa(2)}
-              className={`px-3 py-1.5 rounded-md font-semibold transition-all cursor-pointer ${
-                selectedEtapa === 2
-                  ? 'bg-white text-emerald-700 shadow-2xs'
-                  : 'text-slate-600 hover:text-slate-900'
-              }`}
-            >
-              Etapa 2 ({etapaStats.etapa2})
-            </button>
+            {etapaStats.etapa2 > 0 ? (
+              <>
+                <button
+                  onClick={() => setSelectedEtapa('ALL')}
+                  className={`px-3 py-1.5 rounded-md font-semibold transition-all cursor-pointer ${
+                    selectedEtapa === 'ALL'
+                      ? 'bg-white text-slate-900 shadow-2xs'
+                      : 'text-slate-600 hover:text-slate-900'
+                  }`}
+                >
+                  Todas las Etapas ({etapaStats.all})
+                </button>
+                <button
+                  onClick={() => setSelectedEtapa(1)}
+                  className={`px-3 py-1.5 rounded-md font-semibold transition-all cursor-pointer ${
+                    selectedEtapa === 1
+                      ? 'bg-white text-emerald-700 shadow-2xs'
+                      : 'text-slate-600 hover:text-slate-900'
+                  }`}
+                >
+                  Etapa 1 ({etapaStats.etapa1})
+                </button>
+                <button
+                  onClick={() => setSelectedEtapa(2)}
+                  className={`px-3 py-1.5 rounded-md font-semibold transition-all cursor-pointer ${
+                    selectedEtapa === 2
+                      ? 'bg-white text-emerald-700 shadow-2xs'
+                      : 'text-slate-600 hover:text-slate-900'
+                  }`}
+                >
+                  Etapa 2 ({etapaStats.etapa2})
+                </button>
+              </>
+            ) : (
+              <button
+                onClick={() => setSelectedEtapa('ALL')}
+                className="px-3 py-1.5 rounded-md font-semibold bg-white text-emerald-700 shadow-2xs cursor-pointer"
+              >
+                Etapa 1 ({etapaStats.all})
+              </button>
+            )}
           </div>
 
           <div className="flex items-center gap-3 text-xs text-slate-500 font-medium">

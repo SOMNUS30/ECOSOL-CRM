@@ -29,6 +29,7 @@ interface ImportarLotesModalProps {
 interface ParsedLotChange {
   matchedLote: Lote;
   original: {
+    etapa: number;
     manzana: string;
     area_m2: number;
     precio_lista: number;
@@ -36,6 +37,7 @@ interface ParsedLotChange {
     estado: EstadoLote;
   };
   nuevo: {
+    etapa: number;
     manzana: string;
     area_m2: number;
     precio_lista: number;
@@ -209,6 +211,9 @@ export const ImportarLotesModal: React.FC<ImportarLotesModalProps> = ({ isOpen, 
 
         const currentRefNorm = (matched.referencia || '').trim().toUpperCase();
         const diffs: string[] = [];
+        if (etapa && Number(etapa) !== Number(matched.etapa)) {
+          diffs.push(`Etapa: ${matched.etapa} → ${etapa}`);
+        }
         if (newManzana && newManzana !== String(matched.manzana || '').trim()) {
           diffs.push(`Manzana: ${matched.manzana} → ${newManzana}`);
         }
@@ -228,6 +233,7 @@ export const ImportarLotesModal: React.FC<ImportarLotesModalProps> = ({ isOpen, 
         changes.push({
           matchedLote: matched,
           original: {
+            etapa: Number(matched.etapa) || 1,
             manzana: matched.manzana,
             area_m2: matched.area_m2,
             precio_lista: matched.precio_lista,
@@ -235,6 +241,7 @@ export const ImportarLotesModal: React.FC<ImportarLotesModalProps> = ({ isOpen, 
             estado: matched.estado
           },
           nuevo: {
+            etapa: Number(etapa) || Number(matched.etapa) || 1,
             manzana: newManzana,
             area_m2: newArea > 0 ? newArea : matched.area_m2,
             precio_lista: newPrecio > 0 ? newPrecio : matched.precio_lista,
@@ -366,7 +373,7 @@ export const ImportarLotesModal: React.FC<ImportarLotesModalProps> = ({ isOpen, 
 
           return {
             id: c.matchedLote.id,
-            etapa: c.matchedLote.etapa,
+            etapa: c.nuevo.etapa,
             manzana: c.nuevo.manzana,
             numero_lote: c.matchedLote.numero_lote,
             area_m2: c.nuevo.area_m2,
@@ -813,6 +820,7 @@ export const ImportarLotesModal: React.FC<ImportarLotesModalProps> = ({ isOpen, 
                       ) : (
                         displayList.map((item, idx) => {
                           const l = item.matchedLote;
+                          const hasEtapaChange = item.nuevo.etapa !== item.original.etapa;
                           const hasManzanaChange = item.nuevo.manzana !== item.original.manzana;
                           const hasPriceChange = Math.abs(item.nuevo.precio_lista - item.original.precio_lista) > 0.01;
                           const hasAreaChange = Math.abs(item.nuevo.area_m2 - item.original.area_m2) > 0.01;
@@ -832,7 +840,14 @@ export const ImportarLotesModal: React.FC<ImportarLotesModalProps> = ({ isOpen, 
                                   </span>
                                 )}
                                 <span className="block text-[10px] text-slate-400">
-                                  Etapa {l.etapa} (ID: {l.id})
+                                  {hasEtapaChange ? (
+                                    <>
+                                      Etapa <span className="line-through">{item.original.etapa}</span>{' '}
+                                      <span className="font-bold text-emerald-700">{item.nuevo.etapa}</span> (ID: {l.id})
+                                    </>
+                                  ) : (
+                                    <>Etapa {l.etapa} (ID: {l.id})</>
+                                  )}
                                 </span>
                               </td>
 

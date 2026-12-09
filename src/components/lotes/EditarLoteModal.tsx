@@ -19,6 +19,7 @@ interface EditarLoteModalProps {
 export const EditarLoteModal: React.FC<EditarLoteModalProps> = ({ lote, isOpen, onClose }) => {
   const { actualizarLote } = useData();
 
+  const [etapa, setEtapa] = useState<number>(1);
   const [manzana, setManzana] = useState<string>('');
   const [precioLista, setPrecioLista] = useState<number>(0);
   const [areaM2, setAreaM2] = useState<number>(0);
@@ -28,6 +29,7 @@ export const EditarLoteModal: React.FC<EditarLoteModalProps> = ({ lote, isOpen, 
 
   useEffect(() => {
     if (lote) {
+      setEtapa(Number(lote.etapa) || 1);
       setManzana(lote.manzana || '');
       setPrecioLista(Number(lote.precio_lista) || 0);
       setAreaM2(Number(lote.area_m2) || 0);
@@ -63,6 +65,7 @@ export const EditarLoteModal: React.FC<EditarLoteModalProps> = ({ lote, isOpen, 
 
     try {
       const updates: Partial<Lote> = {
+        etapa: Number(etapa) || 1,
         manzana: cleanMz,
         precio_lista: Number(precioLista),
         area_m2: Number(areaM2),
@@ -155,19 +158,34 @@ export const EditarLoteModal: React.FC<EditarLoteModalProps> = ({ lote, isOpen, 
             </div>
           )}
 
-          {/* Manzana */}
-          <div>
-            <label className="block text-xs font-semibold text-slate-700 mb-1">
-              Manzana
-            </label>
-            <input
-              type="text"
-              value={manzana}
-              onChange={(e) => setManzana(e.target.value)}
-              placeholder="Ej. A, B, L', N'"
-              className="w-full px-3 py-2 bg-slate-50 focus:bg-white border border-slate-200 rounded-lg text-xs font-bold text-slate-900 uppercase focus:outline-none focus:ring-1 focus:ring-emerald-500"
-              required
-            />
+          {/* Etapa & Manzana */}
+          <div className="grid grid-cols-2 gap-3">
+            <div>
+              <label className="block text-xs font-semibold text-slate-700 mb-1">
+                Etapa
+              </label>
+              <input
+                type="number"
+                min={1}
+                value={etapa}
+                onChange={(e) => setEtapa(Math.max(1, parseInt(e.target.value, 10) || 1))}
+                className="w-full px-3 py-2 bg-slate-50 focus:bg-white border border-slate-200 rounded-lg text-xs font-bold text-slate-900 focus:outline-none focus:ring-1 focus:ring-emerald-500"
+                required
+              />
+            </div>
+            <div>
+              <label className="block text-xs font-semibold text-slate-700 mb-1">
+                Manzana
+              </label>
+              <input
+                type="text"
+                value={manzana}
+                onChange={(e) => setManzana(e.target.value)}
+                placeholder="Ej. A, B, L', N'"
+                className="w-full px-3 py-2 bg-slate-50 focus:bg-white border border-slate-200 rounded-lg text-xs font-bold text-slate-900 uppercase focus:outline-none focus:ring-1 focus:ring-emerald-500"
+                required
+              />
+            </div>
           </div>
 
           {/* Precio Lista */}

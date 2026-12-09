@@ -640,6 +640,122 @@ class SupabaseService {
     }
   }
 
+  // Reassign a contract to a different lot and synchronize inventory statuses in Supabase
+  async cambiarLoteContrato(params: {
+    contratoId: number | string;
+    oldLoteId?: number | string | null;
+    newLote: Lote;
+    contratoEstado?: EstadoContrato;
+    actualizarFinanzas?: boolean;
+    nuevoPrecioVenta?: number;
+    nuevoSaldoFinanciar?: number;
+    nuevoMontoCuota?: number;
+  }): Promise<{ success: boolean; error?: string }> {
+    try {
+      const {
+        contratoId,
+        oldLoteId,
+        newLote,
+        contratoEstado = 'ACTIVO',
+        actualizarFinanzas = false,
+        nuevoPrecioVenta,
+        nuevoSaldoFinanciar,
+        nuevoMontoCuota
+      } = params;
+
+      const numericContratoId = Number(contratoId);
+      const numericNewLoteId = Number(newLote.id);
+
+      // 1. Update contratos table with the new lote_id (and optional recalculated financial fields)
+      const contratoUpdate: Record<string, any> = {
+        lote_id: numericNewLoteId
+      };
+      if (actualizarFinanzas) {
+        if (nuevoPrecioVenta !== undefined) contratoUpdate.precio_venta = Math.round(nuevoPrecioVenta * 100) / 100;
+        if (nuevoSaldoFinanciar !== undefined) contratoUpdate.saldo_financiar = Math.max(0, Math.round(nuevoSaldoFinanciar * 100) / 100);
+        if (nuevoMontoCuota !== undefined) contratoUpdate.monto_cuota = Math.max(0, Math.round(nuevoMontoCuota * 100) / 100);
+      }
+
+      const { error: contratoErr } = await supabase
+        .from('contratos')
+        .update(contratoUpdate)
+        .eq('id', numericContratoId);
+
+      if (contratoErr) {
+        console.error('Error updating lote_id in contratos:', contratoErr.message);
+        return { success: false, error: contratoErr.message };
+      }
+
+      // 2. Mark the new lot as VENDIDO (or DESISTIDO if contract is desistido)
+      const newLoteEstado: EstadoLote = contratoEstado === 'DESISTIDO' ? 'DESISTIDO' : 'VENDIDO';
+      const { error: newLoteErr } = await supabase
+        .from('lotes')
+        .update({ estado: newLoteEstado })
+        .eq('id', numericNewLoteId);
+
+      if (newLoteErr) {
+        console.error('Error updating new lote status:', newLoteErr.message);
+        return { success: false, error: newLoteErr.message };
+      }
+
+      // 3. Free the previous lot back to DISPONIBLE if no other active/liquidated contract uses it
+      let freedOldLote = false;
+      if (oldLoteId && String(oldLoteId) !== String(newLote.id)) {
+        const numericOldLoteId = Number(oldLoteId);
+        const { data: otherContracts } = await supabase
+          .from('contratos')
+          .select('id')
+          .eq('lote_id', numericOldLoteId)
+          .neq('id', numericContratoId)
+          .neq('estado', 'DESISTIDO');
+
+        if (!otherContracts || otherContracts.length === 0) {
+          const { error: oldLoteErr } = await supabase
+            .from('lotes')
+            .update({ estado: 'DISPONIBLE' })
+            .eq('id', numericOldLoteId);
+
+          if (oldLoteErr) {
+            console.warn('Warning freeing previous lot:', oldLoteErr.message);
+          } else {
+            freedOldLote = true;
+          }
+        }
+      }
+
+      // 4. Sync localStorage caches immediately
+      const storedLotes = this.getStoredLotes().map(l => {
+        if (String(l.id) === String(newLote.id)) return { ...l, estado: newLoteEstado };
+        if (freedOldLote && oldLoteId && String(l.id) === String(oldLoteId)) return { ...l, estado: 'DISPONIBLE' as EstadoLote };
+        return l;
+      });
+      localStorage.setItem(STORAGE_KEYS.LOTES, JSON.stringify(storedLotes));
+
+      const updatedNewLoteObj: Lote = { ...newLote, estado: newLoteEstado };
+      const storedContratos = this.getStoredContratos().map(c => {
+        if (String(c.id) !== String(contratoId)) return c;
+        return {
+          ...c,
+          ...contratoUpdate,
+          lote_id: numericNewLoteId,
+          lote: updatedNewLoteObj,
+          lotes: {
+            etapa: updatedNewLoteObj.etapa,
+            manzana: updatedNewLoteObj.manzana,
+            numero_lote: updatedNewLoteObj.numero_lote,
+            area_m2: updatedNewLoteObj.area_m2
+          }
+        };
+      });
+      localStorage.setItem(STORAGE_KEYS.CONTRATOS, JSON.stringify(storedContratos));
+
+      return { success: true };
+    } catch (err: any) {
+      console.error('Error in cambiarLoteContrato:', err);
+      return { success: false, error: err?.message || 'Error al cambiar el lote del contrato' };
+    }
+  }
+
   // Mark contract/client as DESISTIDO, optionally freeing the lot back to DISPONIBLE
   async desistirContrato(
     contratoId: number | string,

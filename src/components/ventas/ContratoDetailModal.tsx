@@ -23,10 +23,12 @@ import {
   Phone,
   MessageCircle,
   RotateCcw,
-  UserX
+  UserX,
+  ArrowLeftRight
 } from 'lucide-react';
 import { DesistirClienteModal } from '../cobranzas/DesistirClienteModal';
 import { ReactivarClienteModal } from '../cobranzas/ReactivarClienteModal';
+import { CambiarLoteModal } from './CambiarLoteModal';
 
 const MESES_COMPLETOS = [
   'Enero', 'Febrero', 'Marzo', 'Abril', 'Mayo', 'Junio',
@@ -104,6 +106,7 @@ export const ContratoDetailModal: React.FC<ContratoDetailModalProps> = ({ contra
   const [isDeletingPago, setIsDeletingPago] = useState<boolean>(false);
   const [showDesistirModal, setShowDesistirModal] = useState<boolean>(false);
   const [showReactivarModal, setShowReactivarModal] = useState<boolean>(false);
+  const [showCambiarLoteModal, setShowCambiarLoteModal] = useState<boolean>(false);
 
   // Client editing state
   const [isEditingCliente, setIsEditingCliente] = useState(false);
@@ -682,9 +685,20 @@ export const ContratoDetailModal: React.FC<ContratoDetailModalProps> = ({ contra
                   <Building2 className="w-3.5 h-3.5 text-slate-500" />
                   <span>Datos de este Inmueble</span>
                 </div>
-                <span className="font-mono text-[11px] font-bold text-slate-700">
-                  Contrato {contrato.codigo_contrato}
-                </span>
+                <div className="flex items-center gap-2">
+                  <span className="font-mono text-[11px] font-bold text-slate-600">
+                    {contrato.codigo_contrato}
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => setShowCambiarLoteModal(true)}
+                    className="inline-flex items-center gap-1 px-2 py-0.5 text-[11px] font-semibold text-emerald-700 hover:text-white bg-emerald-50 hover:bg-emerald-700 rounded border border-emerald-200 hover:border-emerald-700 transition-colors cursor-pointer"
+                    title="Reasignar otro lote disponible a este contrato y liberar el lote actual"
+                  >
+                    <ArrowLeftRight className="w-3 h-3" />
+                    <span>Cambiar Lote</span>
+                  </button>
+                </div>
               </div>
               <div className="grid grid-cols-3 gap-2">
                 <div>
@@ -923,6 +937,17 @@ export const ContratoDetailModal: React.FC<ContratoDetailModalProps> = ({ contra
         target={contrato}
         onSuccess={() => {
           setContrato(prev => prev ? { ...prev, estado: 'ACTIVO' } : null);
+        }}
+      />
+
+      {/* Cambiar Lote Modal */}
+      <CambiarLoteModal
+        isOpen={showCambiarLoteModal}
+        onClose={() => setShowCambiarLoteModal(false)}
+        contrato={contrato}
+        onSuccess={(updated) => {
+          setContrato(updated);
+          setSelectedContractDetail(updated);
         }}
       />
 

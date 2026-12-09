@@ -42,6 +42,16 @@ interface DataContextType {
   actualizarLotesMasivo: (updatesList: Array<Partial<Lote> & { id: number | string }>) => Promise<{ success: boolean; count: number; error?: string }>;
   eliminarLotesMasivo: (ids: Array<number | string>) => Promise<{ success: boolean; count: number; deletedIds: Array<number | string>; error?: string }>;
   insertarLotesMasivo: (newLotes: Array<Omit<Lote, 'id'>>) => Promise<{ success: boolean; inserted: Lote[]; error?: string }>;
+  cambiarLoteContrato: (params: {
+    contratoId: number | string;
+    oldLoteId?: number | string | null;
+    newLote: Lote;
+    contratoEstado?: EstadoContrato;
+    actualizarFinanzas?: boolean;
+    nuevoPrecioVenta?: number;
+    nuevoSaldoFinanciar?: number;
+    nuevoMontoCuota?: number;
+  }) => Promise<{ success: boolean; error?: string }>;
   desistirContrato: (contratoId: number | string, loteId?: number | string, nuevoEstadoLote?: EstadoLote, motivo?: string) => Promise<{ success: boolean; error: string | null }>;
   reactivarContrato: (contratoId: number | string, loteId?: number | string) => Promise<{ success: boolean; error: string | null }>;
   registrarVenta: (params: RegistrarVentaParams) => Promise<boolean>;
@@ -393,6 +403,79 @@ export const DataProvider: React.FC<{ children: React.ReactNode }> = ({ children
     const res = await supabaseService.insertarLotesMasivo(newLotes);
     if (res.inserted.length > 0) {
       setLotes(prev => [...prev, ...res.inserted]);
+    }
+    return res;
+  };
+
+  const cambiarLoteContrato = async (params: {
+    contratoId: number | string;
+    oldLoteId?: number | string | null;
+    newLote: Lote;
+    contratoEstado?: EstadoContrato;
+    actualizarFinanzas?: boolean;
+    nuevoPrecioVenta?: number;
+    nuevoSaldoFinanciar?: number;
+    nuevoMontoCuota?: number;
+  }): Promise<{ success: boolean; error?: string }> => {
+    const res = await supabaseService.cambiarLoteContrato(params);
+    if (res.success) {
+      const { contratoId, oldLoteId, newLote, contratoEstado = 'ACTIVO', actualizarFinanzas, nuevoPrecioVenta, nuevoSaldoFinanciar, nuevoMontoCuota } = params;
+      const newLoteEstado: EstadoLote = contratoEstado === 'DESISTIDO' ? 'DESISTIDO' : 'VENDIDO';
+      const updatedNewLote: Lote = { ...newLote, estado: newLoteEstado };
+
+      // Check if any other active/liquidated contract still uses oldLoteId
+      const oldStillUsed = oldLoteId && contratos.some(
+        c => String(c.lote_id) === String(oldLoteId) &&
+             String(c.id) !== String(contratoId) &&
+             c.estado !== 'DESISTIDO'
+      );
+
+      // 1. Update lotes inventory immediately
+      setLotes(prev => prev.map(l => {
+        if (String(l.id) === String(newLote.id)) return { ...l, estado: newLoteEstado };
+        if (!oldStillUsed && oldLoteId && String(l.id) === String(oldLoteId) && String(oldLoteId) !== String(newLote.id)) {
+          return { ...l, estado: 'DISPONIBLE' as EstadoLote };
+        }
+        return l;
+      }));
+
+      // 2. Update contratos state immediately
+      setContratos(prev => prev.map(c => {
+        if (String(c.id) !== String(contratoId)) return c;
+        return {
+          ...c,
+          lote_id: Number(newLote.id),
+          lote: updatedNewLote,
+          lotes: {
+            etapa: updatedNewLote.etapa,
+            manzana: updatedNewLote.manzana,
+            numero_lote: updatedNewLote.numero_lote,
+            area_m2: updatedNewLote.area_m2
+          },
+          ...(actualizarFinanzas && nuevoPrecioVenta !== undefined ? { precio_venta: Math.round(nuevoPrecioVenta * 100) / 100 } : {}),
+          ...(actualizarFinanzas && nuevoSaldoFinanciar !== undefined ? { saldo_financiar: Math.max(0, Math.round(nuevoSaldoFinanciar * 100) / 100) } : {}),
+          ...(actualizarFinanzas && nuevoMontoCuota !== undefined ? { monto_cuota: Math.max(0, Math.round(nuevoMontoCuota * 100) / 100) } : {})
+        };
+      }));
+
+      // 3. Update cobranzas view state immediately
+      setCobranzas(prev => prev.map(c => {
+        if (String(c.contrato_id) !== String(contratoId)) return c;
+        return {
+          ...c,
+          etapa: updatedNewLote.etapa,
+          manzana: updatedNewLote.manzana,
+          numero_lote: updatedNewLote.numero_lote,
+          ...(actualizarFinanzas && nuevoPrecioVenta !== undefined ? { precio_venta: Math.round(nuevoPrecioVenta * 100) / 100 } : {}),
+          ...(actualizarFinanzas && nuevoSaldoFinanciar !== undefined ? { saldo_financiar: Math.max(0, Math.round(nuevoSaldoFinanciar * 100) / 100) } : {}),
+          ...(actualizarFinanzas && nuevoMontoCuota !== undefined ? { monto_cuota: Math.max(0, Math.round(nuevoMontoCuota * 100) / 100) } : {})
+        };
+      }));
+
+      // 4. Refresh live Supabase view in background so v_control_cobranzas stays 100% authoritative
+      setTimeout(() => {
+        loadData();
+      }, 300);
     }
     return res;
   };
@@ -752,6 +835,7 @@ export const DataProvider: React.FC<{ children: React.ReactNode }> = ({ children
         actualizarLotesMasivo,
         eliminarLotesMasivo,
         insertarLotesMasivo,
+        cambiarLoteContrato,
         desistirContrato,
         reactivarContrato,
         registrarVenta,

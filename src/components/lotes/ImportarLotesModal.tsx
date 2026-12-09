@@ -29,12 +29,14 @@ interface ImportarLotesModalProps {
 interface ParsedLotChange {
   matchedLote: Lote;
   original: {
+    manzana: string;
     area_m2: number;
     precio_lista: number;
     referencia: string;
     estado: EstadoLote;
   };
   nuevo: {
+    manzana: string;
     area_m2: number;
     precio_lista: number;
     referencia: string;
@@ -187,6 +189,12 @@ export const ImportarLotesModal: React.FC<ImportarLotesModalProps> = ({ isOpen, 
           return;
         }
 
+        const newManzana = String(rawMz || matched.manzana)
+          .toUpperCase()
+          .replace(/^MZ\.?\s*/i, '')
+          .replace(/^MANZANA\s*/i, '')
+          .replace(/[’´`]/g, "'")
+          .trim() || matched.manzana;
         const newArea = rawMetraje !== '' ? parseNumber(rawMetraje) : matched.area_m2;
         const newPrecio = rawPrecio !== '' ? parseNumber(rawPrecio) : matched.precio_lista;
         const newRef = rawRef !== '' ? String(rawRef).trim().toUpperCase() : (matched.referencia || 'ESTANDAR');
@@ -201,6 +209,9 @@ export const ImportarLotesModal: React.FC<ImportarLotesModalProps> = ({ isOpen, 
 
         const currentRefNorm = (matched.referencia || '').trim().toUpperCase();
         const diffs: string[] = [];
+        if (newManzana && newManzana !== String(matched.manzana || '').trim()) {
+          diffs.push(`Manzana: ${matched.manzana} → ${newManzana}`);
+        }
         if (newPrecio > 0 && Math.abs(newPrecio - Number(matched.precio_lista)) > 0.01) {
           diffs.push(`Precio: S/ ${Number(matched.precio_lista).toLocaleString('es-PE')} → S/ ${newPrecio.toLocaleString('es-PE')}`);
         }
@@ -217,12 +228,14 @@ export const ImportarLotesModal: React.FC<ImportarLotesModalProps> = ({ isOpen, 
         changes.push({
           matchedLote: matched,
           original: {
+            manzana: matched.manzana,
             area_m2: matched.area_m2,
             precio_lista: matched.precio_lista,
             referencia: matched.referencia || 'ESTANDAR',
             estado: matched.estado
           },
           nuevo: {
+            manzana: newManzana,
             area_m2: newArea > 0 ? newArea : matched.area_m2,
             precio_lista: newPrecio > 0 ? newPrecio : matched.precio_lista,
             referencia: newRef || matched.referencia || 'ESTANDAR',
@@ -354,7 +367,7 @@ export const ImportarLotesModal: React.FC<ImportarLotesModalProps> = ({ isOpen, 
           return {
             id: c.matchedLote.id,
             etapa: c.matchedLote.etapa,
-            manzana: c.matchedLote.manzana,
+            manzana: c.nuevo.manzana,
             numero_lote: c.matchedLote.numero_lote,
             area_m2: c.nuevo.area_m2,
             precio_lista: c.nuevo.precio_lista,
@@ -800,6 +813,7 @@ export const ImportarLotesModal: React.FC<ImportarLotesModalProps> = ({ isOpen, 
                       ) : (
                         displayList.map((item, idx) => {
                           const l = item.matchedLote;
+                          const hasManzanaChange = item.nuevo.manzana !== item.original.manzana;
                           const hasPriceChange = Math.abs(item.nuevo.precio_lista - item.original.precio_lista) > 0.01;
                           const hasAreaChange = Math.abs(item.nuevo.area_m2 - item.original.area_m2) > 0.01;
                           const hasRefChange = item.nuevo.referencia !== item.original.referencia;
@@ -807,9 +821,16 @@ export const ImportarLotesModal: React.FC<ImportarLotesModalProps> = ({ isOpen, 
                           return (
                             <tr key={idx} className={`hover:bg-slate-50 ${item.hasChanges ? 'bg-emerald-50/20' : ''}`}>
                               <td className="py-2 px-3">
-                                <span className="font-bold text-slate-900">
-                                  Mz {l.manzana} Lt {l.numero_lote}
-                                </span>
+                                {hasManzanaChange ? (
+                                  <span className="font-bold text-slate-900">
+                                    Mz <span className="line-through text-slate-400">{item.original.manzana}</span>{' '}
+                                    <span className="text-emerald-700">{item.nuevo.manzana}</span> Lt {l.numero_lote}
+                                  </span>
+                                ) : (
+                                  <span className="font-bold text-slate-900">
+                                    Mz {l.manzana} Lt {l.numero_lote}
+                                  </span>
+                                )}
                                 <span className="block text-[10px] text-slate-400">
                                   Etapa {l.etapa} (ID: {l.id})
                                 </span>

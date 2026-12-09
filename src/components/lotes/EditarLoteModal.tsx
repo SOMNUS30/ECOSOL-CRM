@@ -7,10 +7,6 @@ import {
   X, 
   Check, 
   RefreshCw, 
-  AlertCircle, 
-  DollarSign, 
-  Maximize2, 
-  MapPin, 
   Info 
 } from 'lucide-react';
 
@@ -23,6 +19,7 @@ interface EditarLoteModalProps {
 export const EditarLoteModal: React.FC<EditarLoteModalProps> = ({ lote, isOpen, onClose }) => {
   const { actualizarLote } = useData();
 
+  const [manzana, setManzana] = useState<string>('');
   const [precioLista, setPrecioLista] = useState<number>(0);
   const [areaM2, setAreaM2] = useState<number>(0);
   const [referencia, setReferencia] = useState<string>('ESTANDAR');
@@ -31,6 +28,7 @@ export const EditarLoteModal: React.FC<EditarLoteModalProps> = ({ lote, isOpen, 
 
   useEffect(() => {
     if (lote) {
+      setManzana(lote.manzana || '');
       setPrecioLista(Number(lote.precio_lista) || 0);
       setAreaM2(Number(lote.area_m2) || 0);
       setReferencia(lote.referencia || 'ESTANDAR');
@@ -55,10 +53,17 @@ export const EditarLoteModal: React.FC<EditarLoteModalProps> = ({ lote, isOpen, 
       return;
     }
 
+    const cleanMz = manzana.trim().toUpperCase().replace(/[’´`]/g, "'");
+    if (!cleanMz) {
+      toast.error('Manzana requerida', { description: 'Ingrese el nombre de la manzana (ej. A, B, L\').' });
+      return;
+    }
+
     setIsSubmitting(true);
 
     try {
       const updates: Partial<Lote> = {
+        manzana: cleanMz,
         precio_lista: Number(precioLista),
         area_m2: Number(areaM2),
         referencia: referencia.trim().toUpperCase(),
@@ -69,7 +74,7 @@ export const EditarLoteModal: React.FC<EditarLoteModalProps> = ({ lote, isOpen, 
       const res = await actualizarLote(lote.id, updates);
 
       if (res.success) {
-        toast.success(`Lote Mz ${lote.manzana} Lt ${lote.numero_lote} actualizado`, {
+        toast.success(`Lote Mz ${cleanMz} Lt ${lote.numero_lote} actualizado`, {
           description: 'Los cambios se sincronizaron con Supabase y el inventario del CRM.'
         });
         onClose();
@@ -149,6 +154,21 @@ export const EditarLoteModal: React.FC<EditarLoteModalProps> = ({ lote, isOpen, 
               </select>
             </div>
           )}
+
+          {/* Manzana */}
+          <div>
+            <label className="block text-xs font-semibold text-slate-700 mb-1">
+              Manzana
+            </label>
+            <input
+              type="text"
+              value={manzana}
+              onChange={(e) => setManzana(e.target.value)}
+              placeholder="Ej. A, B, L', N'"
+              className="w-full px-3 py-2 bg-slate-50 focus:bg-white border border-slate-200 rounded-lg text-xs font-bold text-slate-900 uppercase focus:outline-none focus:ring-1 focus:ring-emerald-500"
+              required
+            />
+          </div>
 
           {/* Precio Lista */}
           <div>

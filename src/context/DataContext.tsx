@@ -348,8 +348,10 @@ export const DataProvider: React.FC<{ children: React.ReactNode }> = ({ children
     const res = await supabaseService.actualizarLote(id, updates);
     if (res.success) {
       setLotes(prev => prev.map(l => String(l.id) === String(id) ? { ...l, ...updates } : l));
+      const affectedContratoIds = new Set<string>();
       setContratos(prev => prev.map(ctr => {
         if (String(ctr.lote_id) === String(id) || String(ctr.lote?.id) === String(id)) {
+          affectedContratoIds.add(String(ctr.id));
           const updatedLote = { ...ctr.lote, ...updates } as Lote;
           return {
             ...ctr,
@@ -359,6 +361,21 @@ export const DataProvider: React.FC<{ children: React.ReactNode }> = ({ children
         }
         return ctr;
       }));
+      if (updates.manzana !== undefined || updates.numero_lote !== undefined || updates.etapa !== undefined) {
+        contratos.forEach(ctr => {
+          if (String(ctr.lote_id) === String(id) || String(ctr.lote?.id) === String(id)) {
+            affectedContratoIds.add(String(ctr.id));
+          }
+        });
+        if (affectedContratoIds.size > 0) {
+          setCobranzas(prev => prev.map(c => affectedContratoIds.has(String(c.contrato_id)) ? {
+            ...c,
+            manzana: updates.manzana ?? c.manzana,
+            numero_lote: updates.numero_lote ?? c.numero_lote,
+            etapa: updates.etapa ?? c.etapa,
+          } : c));
+        }
+      }
     }
     return res;
   };
@@ -374,6 +391,14 @@ export const DataProvider: React.FC<{ children: React.ReactNode }> = ({ children
         return up ? { ...l, ...up } : l;
       }));
 
+      const contratoUpdateMap = new Map<string, Partial<Lote>>();
+      contratos.forEach(ctr => {
+        const up = updateMap.get(String(ctr.lote_id)) || (ctr.lote?.id && updateMap.get(String(ctr.lote.id)));
+        if (up) {
+          contratoUpdateMap.set(String(ctr.id), up);
+        }
+      });
+
       setContratos(prev => prev.map(ctr => {
         const up = updateMap.get(String(ctr.lote_id)) || (ctr.lote?.id && updateMap.get(String(ctr.lote.id)));
         if (up) {
@@ -386,6 +411,19 @@ export const DataProvider: React.FC<{ children: React.ReactNode }> = ({ children
         }
         return ctr;
       }));
+
+      if (contratoUpdateMap.size > 0) {
+        setCobranzas(prev => prev.map(c => {
+          const up = contratoUpdateMap.get(String(c.contrato_id));
+          if (!up) return c;
+          return {
+            ...c,
+            manzana: up.manzana ?? c.manzana,
+            numero_lote: up.numero_lote ?? c.numero_lote,
+            etapa: up.etapa ?? c.etapa,
+          };
+        }));
+      }
     }
     return res;
   };

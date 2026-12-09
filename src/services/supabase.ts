@@ -463,6 +463,7 @@ class SupabaseService {
             const { error: rowErr } = await supabase
               .from('lotes')
               .update({
+                manzana: row.manzana,
                 area_m2: row.area_m2,
                 precio_lista: row.precio_lista,
                 referencia: row.referencia,

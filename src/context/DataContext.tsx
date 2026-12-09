@@ -40,6 +40,8 @@ interface DataContextType {
   actualizarCliente: (id: number | string, updates: Partial<Cliente>) => Promise<{ success: boolean; error?: string }>;
   actualizarLote: (id: number | string, updates: Partial<Lote>) => Promise<{ success: boolean; lote?: Lote; error?: string }>;
   actualizarLotesMasivo: (updatesList: Array<Partial<Lote> & { id: number | string }>) => Promise<{ success: boolean; count: number; error?: string }>;
+  eliminarLotesMasivo: (ids: Array<number | string>) => Promise<{ success: boolean; count: number; deletedIds: Array<number | string>; error?: string }>;
+  insertarLotesMasivo: (newLotes: Array<Omit<Lote, 'id'>>) => Promise<{ success: boolean; inserted: Lote[]; error?: string }>;
   desistirContrato: (contratoId: number | string, loteId?: number | string, nuevoEstadoLote?: EstadoLote, motivo?: string) => Promise<{ success: boolean; error: string | null }>;
   reactivarContrato: (contratoId: number | string, loteId?: number | string) => Promise<{ success: boolean; error: string | null }>;
   registrarVenta: (params: RegistrarVentaParams) => Promise<boolean>;
@@ -374,6 +376,23 @@ export const DataProvider: React.FC<{ children: React.ReactNode }> = ({ children
         }
         return ctr;
       }));
+    }
+    return res;
+  };
+
+  const eliminarLotesMasivo = async (ids: Array<number | string>) => {
+    const res = await supabaseService.eliminarLotesMasivo(ids);
+    if (res.deletedIds.length > 0) {
+      const deletedSet = new Set(res.deletedIds.map(String));
+      setLotes(prev => prev.filter(l => !deletedSet.has(String(l.id))));
+    }
+    return res;
+  };
+
+  const insertarLotesMasivo = async (newLotes: Array<Omit<Lote, 'id'>>) => {
+    const res = await supabaseService.insertarLotesMasivo(newLotes);
+    if (res.inserted.length > 0) {
+      setLotes(prev => [...prev, ...res.inserted]);
     }
     return res;
   };
@@ -731,6 +750,8 @@ export const DataProvider: React.FC<{ children: React.ReactNode }> = ({ children
         actualizarCliente,
         actualizarLote,
         actualizarLotesMasivo,
+        eliminarLotesMasivo,
+        insertarLotesMasivo,
         desistirContrato,
         reactivarContrato,
         registrarVenta,

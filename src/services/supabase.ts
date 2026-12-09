@@ -512,6 +512,134 @@ class SupabaseService {
     }
   }
 
+  // Bulk delete obsolete lots (only those without contracts) in batches of 25
+  async eliminarLotesMasivo(
+    ids: Array<number | string>
+  ): Promise<{ success: boolean; count: number; deletedIds: Array<number | string>; error?: string }> {
+    try {
+      if (!ids || ids.length === 0) {
+        return { success: true, count: 0, deletedIds: [] };
+      }
+
+      const numericIds = ids.map(id => Number(id)).filter(n => !isNaN(n));
+      const batchSize = 25;
+      const deletedIds: Array<number | string> = [];
+      let totalFailed = 0;
+      let lastError = '';
+
+      for (let i = 0; i < numericIds.length; i += batchSize) {
+        const chunk = numericIds.slice(i, i + batchSize);
+        const { data, error } = await supabase
+          .from('lotes')
+          .delete()
+          .in('id', chunk)
+          .select('id');
+
+        if (!error && data) {
+          data.forEach((r: any) => deletedIds.push(r.id));
+        } else {
+          console.warn(`Batch delete ${i}-${i + chunk.length} issue, retrying per-row:`, error?.message);
+          for (const id of chunk) {
+            const { error: rowErr } = await supabase
+              .from('lotes')
+              .delete()
+              .eq('id', id);
+
+            if (rowErr) {
+              console.error(`Error deleting lote id=${id}:`, rowErr.message);
+              totalFailed += 1;
+              lastError = rowErr.message;
+            } else {
+              deletedIds.push(id);
+            }
+          }
+        }
+      }
+
+      const deletedSet = new Set(deletedIds.map(String));
+      const remaining = this.getStoredLotes().filter(l => !deletedSet.has(String(l.id)));
+      localStorage.setItem(STORAGE_KEYS.LOTES, JSON.stringify(remaining));
+
+      if (totalFailed > 0) {
+        return {
+          success: false,
+          count: deletedIds.length,
+          deletedIds,
+          error: `Se eliminaron ${deletedIds.length} lotes, pero ${totalFailed} no pudieron eliminarse (${lastError}).`
+        };
+      }
+
+      return { success: true, count: deletedIds.length, deletedIds };
+    } catch (err: any) {
+      console.error('Error during bulk lot delete:', err);
+      return { success: false, count: 0, deletedIds: [], error: err?.message || 'Error eliminando lotes' };
+    }
+  }
+
+  // Bulk insert brand-new lots from Excel
+  async insertarLotesMasivo(
+    newLotes: Array<Omit<Lote, 'id'>>
+  ): Promise<{ success: boolean; inserted: Lote[]; error?: string }> {
+    try {
+      if (!newLotes || newLotes.length === 0) {
+        return { success: true, inserted: [] };
+      }
+
+      // Compute next available numeric id
+      let nextId = Date.now();
+      try {
+        const { data: maxRow } = await supabase
+          .from('lotes')
+          .select('id')
+          .order('id', { ascending: false })
+          .limit(1);
+        if (maxRow && maxRow[0]?.id) {
+          nextId = Number(maxRow[0].id) + 1;
+        }
+      } catch {
+        const stored = this.getStoredLotes();
+        const maxLocal = stored.reduce((m, l) => Math.max(m, Number(l.id) || 0), 0);
+        nextId = maxLocal + 1;
+      }
+
+      const payload = newLotes.map((l, idx) => ({
+        id: nextId + idx,
+        etapa: Number(l.etapa || 1),
+        manzana: String(l.manzana || '').trim(),
+        numero_lote: String(l.numero_lote || '').trim(),
+        area_m2: Number(l.area_m2 || 0),
+        precio_lista: Number(l.precio_lista || 0),
+        referencia: l.referencia || 'ESTANDAR',
+        estado: l.estado || 'DISPONIBLE'
+      }));
+
+      const inserted: Lote[] = [];
+      const batchSize = 25;
+      for (let i = 0; i < payload.length; i += batchSize) {
+        const chunk = payload.slice(i, i + batchSize);
+        const { data, error } = await supabase
+          .from('lotes')
+          .insert(chunk)
+          .select('*');
+
+        if (error) {
+          return { success: false, inserted, error: error.message };
+        }
+        if (data) {
+          inserted.push(...(data as Lote[]));
+        }
+      }
+
+      const merged = [...this.getStoredLotes(), ...inserted];
+      localStorage.setItem(STORAGE_KEYS.LOTES, JSON.stringify(merged));
+
+      return { success: true, inserted };
+    } catch (err: any) {
+      console.error('Error during bulk lot insert:', err);
+      return { success: false, inserted: [], error: err?.message || 'Error insertando lotes nuevos' };
+    }
+  }
+
   // Mark contract/client as DESISTIDO, optionally freeing the lot back to DISPONIBLE
   async desistirContrato(
     contratoId: number | string,
@@ -1247,8 +1375,8 @@ class SupabaseService {
         normalizedMap.set(naturalKey, loteObj);
       });
 
-      // If DB has fewer than the 806 master lots, merge any remaining available lots
-      if (normalizedMap.size < (masterLotesFallback as any[]).length) {
+      // Only use local fallback if Supabase returned zero lots (offline/empty table)
+      if (normalizedMap.size === 0) {
         (masterLotesFallback as any[]).forEach((m: any) => {
           const naturalKey = `${m.etapa}-${(m.manzana || '').toUpperCase().trim()}-${m.numero_lote}`;
           if (!normalizedMap.has(naturalKey)) {

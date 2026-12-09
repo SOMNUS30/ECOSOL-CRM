@@ -440,25 +440,55 @@ class SupabaseService {
         };
       });
 
-      const batchSize = 50;
+      const batchSize = 25;
       let totalSuccess = 0;
+      let totalFailed = 0;
+      let lastError = '';
+      const succeededIds = new Set<string>();
 
       for (let i = 0; i < toUpsert.length; i += batchSize) {
         const chunk = toUpsert.slice(i, i + batchSize);
-        const { error } = await supabase
+        const { data, error } = await supabase
           .from('lotes')
-          .upsert(chunk, { onConflict: 'id' });
+          .upsert(chunk, { onConflict: 'id' })
+          .select('id');
 
-        if (error) {
-          console.error(`Error in batch ${i} - ${i + chunk.length}:`, error.message);
+        if (!error && data && data.length === chunk.length) {
+          totalSuccess += data.length;
+          data.forEach((r: any) => succeededIds.add(String(r.id)));
         } else {
-          totalSuccess += chunk.length;
+          console.warn(`Batch ${i}-${i + chunk.length} upsert issue, retrying per-row:`, error?.message);
+          // Fallback: update each row individually so a single glitch never drops a whole batch
+          for (const row of chunk) {
+            const { error: rowErr } = await supabase
+              .from('lotes')
+              .update({
+                area_m2: row.area_m2,
+                precio_lista: row.precio_lista,
+                referencia: row.referencia,
+                estado: row.estado
+              })
+              .eq('id', row.id);
+
+            if (rowErr) {
+              console.error(`Error updating lote id=${row.id}:`, rowErr.message);
+              totalFailed += 1;
+              lastError = rowErr.message;
+            } else {
+              totalSuccess += 1;
+              succeededIds.add(String(row.id));
+            }
+          }
         }
       }
 
-      // Update local storage
+      // Update local storage only for rows confirmed saved in Supabase
       const updateMap = new Map<string, any>();
-      toUpsert.forEach(u => updateMap.set(String(u.id), u));
+      toUpsert.forEach(u => {
+        if (succeededIds.has(String(u.id))) {
+          updateMap.set(String(u.id), u);
+        }
+      });
 
       const merged = currentLotes.map(l => {
         const up = updateMap.get(String(l.id));
@@ -466,6 +496,14 @@ class SupabaseService {
       });
 
       localStorage.setItem(STORAGE_KEYS.LOTES, JSON.stringify(merged));
+
+      if (totalFailed > 0) {
+        return {
+          success: false,
+          count: totalSuccess,
+          error: `Se actualizaron ${totalSuccess} lotes, pero ${totalFailed} fallaron en Supabase (${lastError}).`
+        };
+      }
 
       return { success: true, count: totalSuccess };
     } catch (err: any) {

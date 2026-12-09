@@ -2,7 +2,7 @@ import React, { useState, useRef } from 'react';
 import * as XLSX from 'xlsx';
 import { useData } from '../../context/DataContext';
 import { Lote, EstadoLote } from '../../types/database';
-import { sortLotesOfficial } from '../../utils/lotesOrder';
+import { sortLotesOfficial, normalizeManzanaForSort } from '../../utils/lotesOrder';
 import { toast } from 'sonner';
 import { 
   UploadCloud, 
@@ -59,27 +59,23 @@ export const ImportarLotesModal: React.FC<ImportarLotesModalProps> = ({ isOpen, 
 
   if (!isOpen) return null;
 
-  // Clean and parse numbers (e.g. "S/ 29,800.00" -> 29800)
+  // Clean and parse numbers (e.g. "S/ 29,800.00" -> 29800) rounded cleanly to 2 decimals
   const parseNumber = (val: any): number => {
     if (val === undefined || val === null || val === '') return 0;
-    if (typeof val === 'number') return val;
+    if (typeof val === 'number') return Math.round(val * 100) / 100;
     const str = String(val)
       .replace(/S\/?\.?/gi, '')
       .replace(/\$/g, '')
       .replace(/\s+/g, '')
       .replace(/,/g, '');
     const num = parseFloat(str);
-    return isNaN(num) ? 0 : num;
+    return isNaN(num) ? 0 : Math.round(num * 100) / 100;
   };
 
-  // Clean manzana (e.g. "MZ A" -> "A")
+  // Clean manzana (e.g. "MZ A" -> "A", "L1" -> "L'", "l" -> "L", curly quotes -> "'")
   const cleanManzana = (val: any): string => {
     if (!val) return '';
-    return String(val)
-      .toUpperCase()
-      .replace(/^MZ\.?\s*/i, '')
-      .replace(/^MANZANA\s*/i, '')
-      .trim();
+    return normalizeManzanaForSort(String(val));
   };
 
   // Clean lote (e.g. "LT 12" -> "12")
@@ -96,11 +92,6 @@ export const ImportarLotesModal: React.FC<ImportarLotesModalProps> = ({ isOpen, 
     if (!val) return 1;
     const match = String(val).match(/\d+/);
     return match ? parseInt(match[0], 10) : 1;
-  };
-
-  // Generate lookup map of existing inventory: naturalKey -> Lote
-  const getNaturalKey = (etapa: number | string, mz: string, lt: string | number) => {
-    return `${Number(etapa || 1)}-${cleanManzana(mz)}-${cleanLote(lt)}`;
   };
 
   // Handle file upload and parsing
@@ -126,29 +117,38 @@ export const ImportarLotesModal: React.FC<ImportarLotesModalProps> = ({ isOpen, 
         return;
       }
 
-      // Build quick lookup for current lotes
+      // Build quick lookups for current lotes:
+      // 1) Exact (etapa + normalized manzana + lote)
+      // 2) Fallback (normalized manzana + lote) for files where Etapa 2 lots have ETAPA=1 or prime variants (L1 vs L')
       const currentLotsMap = new Map<string, Lote>();
+      const fallbackMzLtMap = new Map<string, Lote[]>();
       lotes.forEach(l => {
-        const k = getNaturalKey(l.etapa, l.manzana, l.numero_lote);
-        currentLotsMap.set(k, l);
+        const normMz = cleanManzana(l.manzana);
+        const normLt = cleanLote(l.numero_lote);
+        currentLotsMap.set(`${Number(l.etapa || 1)}-${normMz}-${normLt}`, l);
+
+        const mzLtKey = `${normMz}-${normLt}`;
+        const existing = fallbackMzLtMap.get(mzLtKey) || [];
+        existing.push(l);
+        fallbackMzLtMap.set(mzLtKey, existing);
       });
 
       const changes: ParsedLotChange[] = [];
       const unmatched: any[] = [];
 
       jsonData.forEach((row, index) => {
-        // Normalize keys (case insensitive)
+        // Normalize keys (case insensitive, collapsing multiple spaces)
         const rowNorm: Record<string, any> = {};
         Object.keys(row).forEach(k => {
-          rowNorm[k.trim().toUpperCase()] = row[k];
+          rowNorm[k.trim().replace(/\s+/g, ' ').toUpperCase()] = row[k];
         });
 
         const rawEtapa = rowNorm['ETAPA'] ?? rowNorm['ETP'] ?? rowNorm['FASE'] ?? 1;
         const rawMz = rowNorm['MZ'] ?? rowNorm['MANZANA'] ?? rowNorm['MZA'] ?? '';
         const rawLt = rowNorm['LOTE'] ?? rowNorm['LT'] ?? rowNorm['NUMERO_LOTE'] ?? rowNorm['NUM_LOTE'] ?? '';
-        const rawMetraje = rowNorm['METRAJE'] ?? rowNorm['AREA'] ?? rowNorm['AREA_M2'] ?? rowNorm['M2'] ?? '';
-        const rawPrecio = rowNorm['PRECIO'] ?? rowNorm['PRECIO_LISTA'] ?? rowNorm['VALOR'] ?? rowNorm['MONTO'] ?? '';
-        const rawRef = rowNorm['REFERENCIA'] ?? rowNorm['REF'] ?? rowNorm['UBICACION'] ?? '';
+        const rawMetraje = rowNorm['METRAJE'] ?? rowNorm['METRO CUADRADO'] ?? rowNorm['METROS CUADRADOS'] ?? rowNorm['AREA'] ?? rowNorm['AREA_M2'] ?? rowNorm['M2'] ?? '';
+        const rawPrecio = rowNorm['PRECIO'] ?? rowNorm['PRECIO NORMAL'] ?? rowNorm['PRECIO_NORMAL'] ?? rowNorm['PRECIO_LISTA'] ?? rowNorm['PRECIO LISTA'] ?? rowNorm['VALOR'] ?? rowNorm['MONTO'] ?? '';
+        const rawRef = rowNorm['REFERENCIA'] ?? rowNorm['DETALLE'] ?? rowNorm['REF'] ?? rowNorm['UBICACION'] ?? '';
         const rawEstado = rowNorm['ESTADO'] ?? rowNorm['STATUS'] ?? '';
 
         if (!rawMz && !rawLt) return; // Skip empty rows
@@ -158,7 +158,13 @@ export const ImportarLotesModal: React.FC<ImportarLotesModalProps> = ({ isOpen, 
         const lt = cleanLote(rawLt);
         const key = `${etapa}-${mz}-${lt}`;
 
-        const matched = currentLotsMap.get(key);
+        let matched = currentLotsMap.get(key);
+        if (!matched) {
+          const candidates = fallbackMzLtMap.get(`${mz}-${lt}`);
+          if (candidates && candidates.length === 1) {
+            matched = candidates[0];
+          }
+        }
 
         if (!matched) {
           unmatched.push({
@@ -183,15 +189,16 @@ export const ImportarLotesModal: React.FC<ImportarLotesModalProps> = ({ isOpen, 
           }
         }
 
+        const currentRefNorm = (matched.referencia || '').trim().toUpperCase();
         const diffs: string[] = [];
-        if (newPrecio > 0 && Math.abs(newPrecio - matched.precio_lista) > 0.01) {
-          diffs.push(`Precio: S/ ${matched.precio_lista.toLocaleString('es-PE')} → S/ ${newPrecio.toLocaleString('es-PE')}`);
+        if (newPrecio > 0 && Math.abs(newPrecio - Number(matched.precio_lista)) > 0.01) {
+          diffs.push(`Precio: S/ ${Number(matched.precio_lista).toLocaleString('es-PE')} → S/ ${newPrecio.toLocaleString('es-PE')}`);
         }
-        if (newArea > 0 && Math.abs(newArea - matched.area_m2) > 0.01) {
+        if (newArea > 0 && Math.abs(newArea - Number(matched.area_m2)) > 0.01) {
           diffs.push(`Metraje: ${matched.area_m2} m² → ${newArea} m²`);
         }
-        if (newRef && newRef !== (matched.referencia || 'ESTANDAR')) {
-          diffs.push(`Referencia: ${matched.referencia || 'ESTANDAR'} → ${newRef}`);
+        if (newRef && newRef !== currentRefNorm) {
+          diffs.push(`Referencia: ${matched.referencia || 'SIN REF.'} → ${newRef}`);
         }
         if (newEstado !== matched.estado) {
           diffs.push(`Estado: ${matched.estado} → ${newEstado}`);
